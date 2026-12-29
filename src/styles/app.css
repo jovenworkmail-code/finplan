@@ -832,27 +832,18 @@ body {
   display: flex;
   flex-direction: column;
   gap: inherit;
-  animation: fadeIn 0.2s ease backwards;
 }
 
-.page-view > :not(.modal-backdrop) {
-  animation: cardIn 0.26s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+.page-view.swipe-right > :not(.modal-backdrop) {
+  animation: slideFromRight 0.16s cubic-bezier(0.2, 0.9, 0.3, 1) backwards;
 }
 
-.page-view > :not(.modal-backdrop):nth-child(2) {
-  animation-delay: 25ms;
+.page-view.swipe-left > :not(.modal-backdrop) {
+  animation: slideFromLeft 0.16s cubic-bezier(0.2, 0.9, 0.3, 1) backwards;
 }
 
-.page-view > :not(.modal-backdrop):nth-child(3) {
-  animation-delay: 50ms;
-}
-
-.page-view > :not(.modal-backdrop):nth-child(4) {
-  animation-delay: 75ms;
-}
-
-.page-view > :not(.modal-backdrop):nth-child(5) {
-  animation-delay: 100ms;
+.page-view.swipe-fade > :not(.modal-backdrop) {
+  animation: fadeIn 0.15s ease backwards;
 }
 
 .btn,
@@ -938,14 +929,25 @@ body {
   animation: toastIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-@keyframes cardIn {
+@keyframes slideFromRight {
   from {
-    opacity: 0;
-    transform: translateY(10px);
+    opacity: 0.35;
+    transform: translateX(34px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translateX(0);
+  }
+}
+
+@keyframes slideFromLeft {
+  from {
+    opacity: 0.35;
+    transform: translateX(-34px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
   }
 }
 

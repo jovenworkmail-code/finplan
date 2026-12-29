@@ -22,10 +22,53 @@ const TABS = [
 export function App() {
   const [state, setState] = useState(null);
   const [tab, setTab] = useState('home');
+  const [tabDir, setTabDir] = useState('fade');
   const [unlocked, setUnlocked] = useState(false);
   const [toast, setToast] = useState(null);
   const toastTimerRef = useRef(null);
   const importRef = useRef(null);
+  const swipeRef = useRef(null);
+
+  const navigateTab = (nextTab) => {
+    if (nextTab === tab) return;
+    const fromIdx = TABS.findIndex((t) => t.id === tab);
+    const toIdx = TABS.findIndex((t) => t.id === nextTab);
+    if (fromIdx >= 0 && toIdx >= 0) {
+      setTabDir(toIdx > fromIdx ? 'right' : 'left');
+    } else {
+      setTabDir('fade');
+    }
+    setTab(nextTab);
+  };
+
+  const handleTouchStart = (e) => {
+    if (e.touches.length !== 1) return;
+    const target = e.target;
+    if (target && target.closest('.table-wrap, .pill-scroll, .modal-backdrop, .check-btn, input, select, textarea')) {
+      swipeRef.current = null;
+      return;
+    }
+    const t = e.touches[0];
+    swipeRef.current = { x: t.clientX, y: t.clientY, time: Date.now() };
+  };
+
+  const handleTouchEnd = (e) => {
+    const start = swipeRef.current;
+    swipeRef.current = null;
+    if (!start || !e.changedTouches.length) return;
+    const idx = TABS.findIndex((t) => t.id === tab);
+    if (idx < 0) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - start.x;
+    const dy = t.clientY - start.y;
+    const dt = Date.now() - start.time;
+    if (Math.abs(dx) < 56 || Math.abs(dx) < Math.abs(dy) * 1.4 || dt > 450) return;
+    if (dx < 0 && idx < TABS.length - 1) {
+      navigateTab(TABS[idx + 1].id);
+    } else if (dx > 0 && idx > 0) {
+      navigateTab(TABS[idx - 1].id);
+    }
+  };
 
   useEffect(() => {
     loadAppState().then((loaded) => {
@@ -138,7 +181,7 @@ export function App() {
   return (
     <div class="app-shell">
       <header class="topbar">
-        <div class="brand" style="cursor:pointer" onClick={() => setTab('home')}>
+        <div class="brand" style="cursor:pointer" onClick={() => navigateTab('home')}>
           <div class="brand-dot">F</div>
           <span>FinPlan</span>
         </div>
@@ -160,14 +203,14 @@ export function App() {
             type="button"
             class={`icon-btn ${tab === 'settings' ? 'active' : ''}`}
             aria-label="Setelan"
-            onClick={() => setTab(tab === 'settings' ? 'home' : 'settings')}
+            onClick={() => navigateTab(tab === 'settings' ? 'home' : 'settings')}
           >
             <Icon name="settings" size={18} />
           </button>
         </div>
       </header>
 
-      <main class="main-content">
+      <main class="main-content" onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd}>
         {backupOverdue && tab === 'home' && (
           <div class="banner-warn">
             <span>Belum backup 7 hari terakhir. Simpan cadangan ke perangkatmu.</span>
@@ -188,8 +231,8 @@ export function App() {
           </div>
         )}
 
-        <div key={tab} class="page-view">
-          {tab === 'home' && <HomePage state={state} onUpdate={updateState} onNavigate={setTab} notify={notify} />}
+        <div key={tab} class={`page-view swipe-${tabDir}`}>
+          {tab === 'home' && <HomePage state={state} onUpdate={updateState} onNavigate={navigateTab} notify={notify} />}
           {tab === 'monthly' && <MonthlyPage state={state} onUpdate={updateState} notify={notify} />}
           {tab === 'pockets' && <PocketsPage state={state} onUpdate={updateState} notify={notify} />}
           {tab === 'debt' && <DebtPage state={state} onUpdate={updateState} notify={notify} />}
@@ -206,7 +249,7 @@ export function App() {
             key={t.id}
             type="button"
             class={`nav-item ${tab === t.id ? 'active' : ''}`}
-            onClick={() => setTab(t.id)}
+            onClick={() => navigateTab(t.id)}
           >
             <Icon name={t.icon} size={20} />
             <span>{t.label}</span>
