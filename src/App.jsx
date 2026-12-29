@@ -4,6 +4,7 @@ import { createDemoState, createEmptyState } from './store/defaults.js';
 import { exportBackupJson } from './store/export.js';
 import { Icon } from './components/Icons.jsx';
 import { PinGate } from './components/PinGate.jsx';
+import { HelpModal } from './components/HelpModal.jsx';
 import { HomePage } from './pages/HomePage.jsx';
 import { MonthlyPage } from './pages/MonthlyPage.jsx';
 import { PocketsPage } from './pages/PocketsPage.jsx';
@@ -24,6 +25,7 @@ export function App() {
   const [tab, setTab] = useState('home');
   const [tabDir, setTabDir] = useState('fade');
   const [unlocked, setUnlocked] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const [toast, setToast] = useState(null);
   const toastTimerRef = useRef(null);
   const importRef = useRef(null);
@@ -191,6 +193,14 @@ export function App() {
         <div class="topbar-actions">
           <button
             type="button"
+            class={`icon-btn ${helpOpen ? 'active' : ''}`}
+            aria-label="Panduan"
+            onClick={() => setHelpOpen(true)}
+          >
+            <Icon name="help" size={18} />
+          </button>
+          <button
+            type="button"
             class={`icon-btn ${state.settings.privacyMode ? 'active' : ''}`}
             aria-label="Mode Privasi"
             onClick={() =>
@@ -259,6 +269,8 @@ export function App() {
           </button>
         ))}
       </nav>
+
+      <HelpModal open={helpOpen} activeTab={tab} onClose={() => setHelpOpen(false)} />
 
       {toast && (
         <div class="toast" style="display:flex;align-items:center;gap:10px">
