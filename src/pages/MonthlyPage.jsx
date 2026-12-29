@@ -1,0 +1,727 @@
+import { useState } from 'preact/hooks';
+import { computeMonthSummary, computeYearSummary } from '../engine/cashflow.js';
+import { addMonths, formatIDR, formatCompactIDR, monthLabel, monthShort, parseYm, todayIso } from '../engine/format.js';
+import { exportYearCsv, exportYearExcel } from '../store/export.js';
+import { Icon } from '../components/Icons.jsx';
+import { Modal } from '../components/Modal.jsx';
+import { BarChart } from '../components/BarChart.jsx';
+import { useDragTick } from '../components/useDragTick.js';
+
+const BASE_CATEGORIES = ['Utang & Cicilan', 'Rutin Wajib', 'Biaya Hidup'];
+
+export function MonthlyPage({ state, onUpdate, notify }) {
+  const ym = state.activeMonth;
+  const hidden = state.settings.privacyMode;
+  const [viewMode, setViewMode] = useState('month');
+  const [catFilter, setCatFilter] = useState('Semua');
+
+  const [incomeModal, setIncomeModal] = useState(false);
+  const [incName, setIncName] = useState('');
+  const [incAmt, setIncAmt] = useState('');
+
+  const [itemModal, setItemModal] = useState(false);
+  const [itemName, setItemName] = useState('');
+  const [itemAmt, setItemAmt] = useState('');
+  const [itemCat, setItemCat] = useState('Rutin Wajib');
+  const [itemType, setItemType] = useState('month_only');
+  const [itemDue, setItemDue] = useState('1');
+
+  const [txModal, setTxModal] = useState(false);
+  const [txName, setTxName] = useState('');
+  const [txAmt, setTxAmt] = useState('');
+  const [txCat, setTxCat] = useState((state.categories && state.categories[0]) || 'Di Luar Rencana');
+  const [txNewCat, setTxNewCat] = useState('');
+  const [txDate, setTxDate] = useState(todayIso().startsWith(ym) ? todayIso() : `${ym}-01`);
+  const [txBudgetEntry, setTxBudgetEntry] = useState('');
+  const [txNote, setTxNote] = useState('');
+
+  const [editActual, setEditActual] = useState(null);
+  const [actualVal, setActualVal] = useState('');
+
+  const summary = computeMonthSummary(state, ym);
+  const { year } = parseYm(ym);
+  const yearSummary = computeYearSummary(state, year);
+
+  const extraCategories = state.categories || ['Di Luar Rencana', 'Lainnya'];
+  const allCategories = Array.from(new Set([...BASE_CATEGORIES, ...extraCategories]));
+  const filterCategories = Array.from(new Set(['Semua', ...BASE_CATEGORIES, ...summary.expenses.map((e) => e.category)]));
+
+  const changeMonth = (delta) => {
+    onUpdate((prev) => ({ ...prev, activeMonth: addMonths(prev.activeMonth, delta) }));
+  };
+
+  const setIncomeReceived = (incomeId, value) => {
+    onUpdate((prev) => {
+      const m = prev.months[ym] || { extraIncomes: [], itemStates: {}, incomeStates: {}, customItems: [], pocketTransfers: {} };
+      const cur = (m.incomeStates && m.incomeStates[incomeId]) || {};
+      if (Boolean(cur.received) === Boolean(value)) return prev;
+      return {
+        ...prev,
+        months: {
+          ...prev.months,
+          [ym]: {
+            ...m,
+            incomeStates: {
+              ...(m.incomeStates || {}),
+              [incomeId]: { ...cur, received: Boolean(value) }
+            }
+          }
+        }
+      };
+    });
+  };
+
+  const setPaid = (entryId, value) => {
+    onUpdate((prev) => {
+      const m = prev.months[ym] || { extraIncomes: [], itemStates: {}, customItems: [], pocketTransfers: {} };
+      const cur = m.itemStates[entryId] || {};
+      const nextTransactions = !value
+        ? (prev.transactions || []).filter((t) => !(String(t.date || '').startsWith(ym) && t.budgetEntryId === entryId))
+        : prev.transactions;
+      return {
+        ...prev,
+        transactions: nextTransactions,
+        months: {
+          ...prev.months,
+          [ym]: {
+            ...m,
+            itemStates: {
+              ...m.itemStates,
+              [entryId]: { ...cur, paid: Boolean(value) }
+            }
+          }
+        }
+      };
+    });
+  };
+
+  const incomeDrag = useDragTick('monthly-income', setIncomeReceived);
+  const billDrag = useDragTick('monthly-bills', setPaid);
+
+  const saveActualAmount = (e) => {
+    e.preventDefault();
+    if (!editActual) return;
+    const num = Number(actualVal);
+    onUpdate((prev) => {
+      const m = prev.months[ym] || { extraIncomes: [], itemStates: {}, customItems: [], pocketTransfers: {} };
+      const cur = m.itemStates[editActual.id] || {};
+      return {
+        ...prev,
+        months: {
+          ...prev.months,
+          [ym]: {
+            ...m,
+            itemStates: {
+              ...m.itemStates,
+              [editActual.id]: {
+                ...cur,
+                actualAmount: actualVal === '' ? undefined : Math.max(0, num)
+              }
+            }
+          }
+        }
+      };
+    });
+    setEditActual(null);
+    notify('Nominal realisasi disimpan');
+  };
+
+  const addExtraIncome = (e) => {
+    e.preventDefault();
+    const amt = Number(incAmt) || 0;
+    if (!incName.trim() || amt <= 0) return;
+    onUpdate((prev) => {
+      const m = prev.months[ym] || { extraIncomes: [], itemStates: {}, customItems: [], pocketTransfers: {} };
+      return {
+        ...prev,
+        months: {
+          ...prev.months,
+          [ym]: {
+            ...m,
+            extraIncomes: [
+              ...(m.extraIncomes || []),
+              { id: `inc-${Date.now()}`, name: incName.trim(), amount: amt }
+            ]
+          }
+        }
+      };
+    });
+    setIncName('');
+    setIncAmt('');
+    setIncomeModal(false);
+    notify('Pemasukan tambahan disimpan');
+  };
+
+  const removeExtraIncome = (incId) => {
+    onUpdate((prev) => {
+      const m = prev.months[ym];
+      if (!m) return prev;
+      return {
+        ...prev,
+        months: {
+          ...prev.months,
+          [ym]: {
+            ...m,
+            extraIncomes: (m.extraIncomes || []).filter((x) => x.id !== incId)
+          }
+        }
+      };
+    });
+  };
+
+  const addExpenseItem = (e) => {
+    e.preventDefault();
+    const amt = Number(itemAmt) || 0;
+    if (!itemName.trim() || amt <= 0) return;
+    if (itemType === 'recurring') {
+      onUpdate((prev) => ({
+        ...prev,
+        recurring: [
+          ...(prev.recurring || []),
+          {
+            id: `rec-${Date.now()}`,
+            name: itemName.trim(),
+            category: itemCat,
+            mode: 'fixed',
+            amount: amt,
+            startMonth: ym,
+            dueDay: Number(itemDue) || 10
+          }
+        ]
+      }));
+      notify('Pos rutin baru ditambahkan mulai bulan ini');
+    } else {
+      onUpdate((prev) => {
+        const m = prev.months[ym] || { extraIncomes: [], itemStates: {}, customItems: [], pocketTransfers: {} };
+        return {
+          ...prev,
+          months: {
+            ...prev.months,
+            [ym]: {
+              ...m,
+              customItems: [
+                ...(m.customItems || []),
+                {
+                  id: `cust-${Date.now()}`,
+                  name: itemName.trim(),
+                  category: itemCat,
+                  amount: amt,
+                  dueDay: Number(itemDue) || 15
+                }
+              ]
+            }
+          }
+        };
+      });
+      notify('Pos pengeluaran bulan ini ditambahkan');
+    }
+    setItemName('');
+    setItemAmt('');
+    setItemModal(false);
+  };
+
+  const deleteCustomItem = (refId) => {
+    onUpdate((prev) => {
+      const m = prev.months[ym];
+      if (!m) return prev;
+      return {
+        ...prev,
+        months: {
+          ...prev.months,
+          [ym]: {
+            ...m,
+            customItems: (m.customItems || []).filter((x) => x.id !== refId)
+          }
+        }
+      };
+    });
+  };
+
+  const deleteTransaction = (txId) => {
+    onUpdate((prev) => ({
+      ...prev,
+      transactions: (prev.transactions || []).filter((t) => t.id !== txId)
+    }));
+  };
+
+  const addUnplannedTx = (e) => {
+    e.preventDefault();
+    const amt = Number(txAmt) || 0;
+    if (!txName.trim() || amt <= 0) return;
+    const finalCat = (txCat === '__new__' ? txNewCat.trim() : txCat) || 'Di Luar Rencana';
+    const finalDate = txDate && txDate.startsWith(ym) ? txDate : `${ym}-01`;
+    onUpdate((prev) => {
+      const prevCats = prev.categories || [];
+      const nextCats = prevCats.includes(finalCat) ? prevCats : [...prevCats, finalCat];
+      return {
+        ...prev,
+        categories: nextCats,
+        transactions: [
+          {
+            id: `tx-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            date: finalDate,
+            name: txName.trim(),
+            amount: amt,
+            category: finalCat,
+            budgetEntryId: txBudgetEntry || '',
+            note: txNote.trim()
+          },
+          ...(prev.transactions || [])
+        ]
+      };
+    });
+    setTxName('');
+    setTxAmt('');
+    setTxNewCat('');
+    setTxBudgetEntry('');
+    setTxNote('');
+    setTxModal(false);
+    notify(`Tercatat di kategori ${finalCat}`);
+  };
+
+  const copyCustomToNextMonth = () => {
+    const nextYm = addMonths(ym, 1);
+    const curCustom = (state.months[ym]?.customItems) || [];
+    onUpdate((prev) => {
+      const target = prev.months[nextYm] || { extraIncomes: [], itemStates: {}, customItems: [], pocketTransfers: {} };
+      const existingNames = new Set((target.customItems || []).map((x) => x.name));
+      const clones = curCustom
+        .filter((x) => !existingNames.has(x.name))
+        .map((x) => ({ ...x, id: `cust-${Date.now()}-${Math.random().toString(36).slice(2, 5)}` }));
+      return {
+        ...prev,
+        activeMonth: nextYm,
+        months: {
+          ...prev.months,
+          [nextYm]: {
+            ...target,
+            customItems: [...(target.customItems || []), ...clones]
+          }
+        }
+      };
+    });
+    notify(`Pindah ke ${monthLabel(nextYm)} (pos rutin & cicilan otomatis aktif)`);
+  };
+
+  const filteredExpenses = catFilter === 'Semua'
+    ? summary.expenses
+    : summary.expenses.filter((e) => e.category === catFilter);
+
+  return (
+    <>
+      <div class="seg-control">
+        <button type="button" class={`seg-btn ${viewMode === 'month' ? 'active' : ''}`} onClick={() => setViewMode('month')}>
+          Bulan
+        </button>
+        <button type="button" class={`seg-btn ${viewMode === 'year' ? 'active' : ''}`} onClick={() => setViewMode('year')}>
+          Tahun {year}
+        </button>
+      </div>
+
+      {viewMode === 'month' ? (
+        <>
+          <div class="month-bar">
+            <button type="button" class="icon-btn" onClick={() => changeMonth(-1)} aria-label="Bulan sebelumnya">
+              <Icon name="chev-left" size={18} />
+            </button>
+            <div class="month-bar-label">{monthLabel(ym, true)}</div>
+            <button type="button" class="icon-btn" onClick={() => changeMonth(1)} aria-label="Bulan berikutnya">
+              <Icon name="chev-right" size={18} />
+            </button>
+          </div>
+
+          <div class="grid-2">
+            <div class="stat-card">
+              <div class="stat-label">Pemasukan Diterima</div>
+              <div class="stat-val blue">{formatIDR(summary.totalReceivedIncome, hidden)}</div>
+              <div class="muted">Rencana: {formatCompactIDR(summary.totalIncome, hidden)}</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">Total Pengeluaran</div>
+              <div class="stat-val red">{formatIDR(summary.totalExpense, hidden)}</div>
+              <div class="muted">{summary.paidCount}/{summary.totalBillsCount} pos lunas</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">Sisa Uang Real</div>
+              <div class={`stat-val ${summary.currentCashBalance >= 0 ? 'green' : 'red'}`}>
+                {formatIDR(summary.currentCashBalance, hidden)}
+              </div>
+              <div class="muted">Sudah lunas: {formatCompactIDR(summary.paidBillsTotal, hidden)}</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">Proyeksi Sisa Akhir</div>
+              <div class={`stat-val ${summary.projectedRemainder >= 0 ? 'green' : 'red'}`}>
+                {formatIDR(summary.projectedRemainder, hidden)}
+              </div>
+              <div class="muted">Tabungan: {formatCompactIDR(summary.savingsAllocation, hidden)}</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="section-head">
+              <h3 class="section-title">Pemasukan (Centang jika sudah masuk)</h3>
+              <button type="button" class="btn sm primary" onClick={() => setIncomeModal(true)}>+ Tambah</button>
+            </div>
+            <div class="list">
+              {summary.incomes.map((inc) => (
+                <div key={inc.id} class="list-item" {...incomeDrag.bindRow(inc.id)}>
+                  <button
+                    type="button"
+                    class={`check-btn ${inc.received ? 'checked' : ''}`}
+                    {...incomeDrag.bindCheck(inc.id, inc.received)}
+                    aria-label="Toggle pemasukan diterima"
+                  >
+                    {inc.received && <Icon name="check" size={14} />}
+                  </button>
+                  <div class="item-body">
+                    <div class="item-title">{inc.name}</div>
+                    <div class="item-sub">
+                      {inc.received ? 'Sudah diterima' : 'Belum masuk'} · {inc.note || 'Pemasukan tambahan'}
+                    </div>
+                  </div>
+                  <div class="row">
+                    <span class="item-amt" style={`color:${inc.received ? 'var(--green)' : 'var(--text-muted)'}`}>
+                      {formatIDR(inc.amount, hidden)}
+                    </span>
+                    {inc.source === 'extra' && (
+                      <button type="button" class="icon-btn" style="width:28px;height:28px" onClick={() => removeExtraIncome(inc.id)}>
+                        <Icon name="trash" size={14} />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="section-head">
+              <h3 class="section-title">Checklist Pengeluaran</h3>
+              <div class="row">
+                <button type="button" class="btn sm" onClick={copyCustomToNextMonth}>Berikut →</button>
+                <button type="button" class="btn sm primary" onClick={() => setItemModal(true)}>+ Pos</button>
+              </div>
+            </div>
+
+            <div class="row pill-scroll" style="padding-bottom:4px;margin-bottom:8px">
+              {filterCategories.map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  class={`btn sm ${catFilter === cat ? 'primary' : ''}`}
+                  style="white-space:nowrap"
+                  onClick={() => setCatFilter(cat)}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
+
+            {filteredExpenses.length === 0 ? (
+              <div class="muted">Belum ada pos pengeluaran di kategori ini.</div>
+            ) : (
+              <div class="list">
+                {filteredExpenses.map((exp) => (
+                  <div key={exp.id} class={`list-item ${exp.paid ? 'paid' : ''}`} {...billDrag.bindRow(exp.id)}>
+                    <button
+                      type="button"
+                      class={`check-btn ${exp.paid ? 'checked' : ''}`}
+                      {...billDrag.bindCheck(exp.id, exp.paid)}
+                      aria-label="Toggle lunas"
+                    >
+                      {exp.paid && <Icon name="check" size={14} />}
+                    </button>
+                    <div
+                      class="item-body"
+                      style="cursor:pointer"
+                      onClick={() => {
+                        setEditActual(exp);
+                        setActualVal(exp.actualAmount !== null ? String(exp.actualAmount) : String(exp.plannedAmount));
+                      }}
+                    >
+                      <div class="item-title">{exp.name}</div>
+                      <div class="item-sub">
+                        {exp.category}
+                        {exp.actualAmount !== null && exp.actualAmount !== exp.plannedAmount
+                          ? ` · Rencana ${formatCompactIDR(exp.plannedAmount, hidden)}`
+                          : ''}
+                        {exp.loggedSpent > 0
+                          ? ` · Terpakai ${formatCompactIDR(exp.loggedSpent, hidden)} / ${formatCompactIDR(exp.amount, hidden)}`
+                          : ''}
+                      </div>
+                    </div>
+                    <div class="row">
+                      <div class="item-right">
+                        <div class="item-amt">
+                          {exp.loggedSpent > 0 && !exp.paid
+                            ? formatIDR(exp.remainingBudget, hidden)
+                            : formatIDR(exp.amount, hidden)}
+                        </div>
+                        {exp.loggedSpent > 0 && !exp.paid && (
+                          <div class="item-sub">sisa jatah</div>
+                        )}
+                      </div>
+                      {exp.source === 'custom' && (
+                        <button type="button" class="icon-btn" style="width:28px;height:28px" onClick={() => deleteCustomItem(exp.refId)}>
+                          <Icon name="trash" size={14} />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div class="card">
+            <div class="section-head">
+              <div>
+                <h3 class="section-title">Di Luar Rencana & Harian ({summary.transactions.length})</h3>
+                <div class="muted">
+                  Di luar rencana: {formatIDR(summary.unplannedTotal, hidden)} · Total catatan: {formatIDR(summary.dailyTransactionsTotal, hidden)}
+                </div>
+              </div>
+              <button
+                type="button"
+                class="btn sm primary"
+                onClick={() => {
+                  setTxDate(todayIso().startsWith(ym) ? todayIso() : `${ym}-01`);
+                  setTxModal(true);
+                }}
+              >
+                + Catat
+              </button>
+            </div>
+            {summary.unplannedByCategory.length > 0 && (
+              <div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:10px">
+                {summary.unplannedByCategory.map((c) => (
+                  <span key={c.category} class="pill amber">
+                    {c.category}: {formatCompactIDR(c.amount, hidden)}
+                  </span>
+                ))}
+              </div>
+            )}
+            {summary.transactions.length === 0 ? (
+              <div class="muted">Belum ada pengeluaran tambahan bulan ini. Klik + Catat untuk input pengeluaran di luar rencana.</div>
+            ) : (
+              <div class="list">
+                {summary.transactions.map((tx) => (
+                  <div key={tx.id} class="list-item">
+                    <div class="item-body">
+                      <div class="item-title">{tx.name}</div>
+                      <div class="item-sub">
+                        {tx.date} · {tx.category || 'Di Luar Rencana'}
+                        {tx.budgetEntryId ? ' (potong pos)' : ''}
+                        {tx.note ? ` · ${tx.note}` : ''}
+                      </div>
+                    </div>
+                    <div class="row">
+                      <span class="item-amt">{formatIDR(tx.amount, hidden)}</span>
+                      <button type="button" class="icon-btn" style="width:28px;height:28px" onClick={() => deleteTransaction(tx.id)}>
+                        <Icon name="trash" size={14} />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </>
+      ) : (
+        <>
+          <div class="card">
+            <div class="section-head">
+              <h3 class="section-title">Ringkasan Setahun {year}</h3>
+              <div class="row">
+                <button type="button" class="btn sm" onClick={() => exportYearCsv(state, year)}>CSV</button>
+                <button type="button" class="btn sm primary" onClick={() => exportYearExcel(state, year)}>Excel</button>
+              </div>
+            </div>
+            <div class="grid-2" style="margin-bottom:12px">
+              <div class="stat-card">
+                <div class="stat-label">Total Masuk {year}</div>
+                <div class="stat-val blue">{formatIDR(yearSummary.totals.totalIncome, hidden)}</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-label">Total Keluar {year}</div>
+                <div class="stat-val red">{formatIDR(yearSummary.totals.totalExpense, hidden)}</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-label">Total Sisa Bersih</div>
+                <div class="stat-val green">{formatIDR(yearSummary.totals.totalRemainder, hidden)}</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-label">Setoran Tabungan</div>
+                <div class="stat-val green">{formatIDR(yearSummary.totals.totalSavings, hidden)}</div>
+              </div>
+            </div>
+            <BarChart months={yearSummary.months} hidden={hidden} />
+          </div>
+
+          <div class="card">
+            <div class="section-head">
+              <h3 class="section-title">Tabel 12 Bulan ({year})</h3>
+              <span class="muted">Tap bulan untuk buka</span>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Bulan</th>
+                    <th>Masuk</th>
+                    <th>Keluar</th>
+                    <th>Sisa</th>
+                    <th>Tabung</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {yearSummary.months.map((m) => (
+                    <tr
+                      key={m.ym}
+                      style="cursor:pointer"
+                      onClick={() => {
+                        onUpdate((prev) => ({ ...prev, activeMonth: m.ym }));
+                        setViewMode('month');
+                      }}
+                    >
+                      <td><strong>{monthShort(m.ym)}</strong></td>
+                      <td>{formatCompactIDR(m.totalIncome, hidden)}</td>
+                      <td>{formatCompactIDR(m.totalExpense, hidden)}</td>
+                      <td style={`color:${m.projectedRemainder >= 0 ? 'var(--green)' : 'var(--red)'}`}>
+                        {formatCompactIDR(m.projectedRemainder, hidden)}
+                      </td>
+                      <td style="color:var(--primary)">{formatCompactIDR(m.savingsAllocation, hidden)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </>
+      )}
+
+      <Modal open={incomeModal} title={`Tambah Pemasukan (${monthLabel(ym)})`} onClose={() => setIncomeModal(false)}>
+        <form onSubmit={addExtraIncome}>
+          <div class="field">
+            <label>Sumber Pemasukan</label>
+            <input class="input" value={incName} onInput={(e) => setIncName(e.target.value)} placeholder="Contoh: Bonus / Freelance / Jastip" required />
+          </div>
+          <div class="field">
+            <label>Nominal (Rp)</label>
+            <input class="input" type="number" inputMode="numeric" value={incAmt} onInput={(e) => setIncAmt(e.target.value)} placeholder="1500000" required />
+          </div>
+          <button type="submit" class="btn primary full">Simpan Pemasukan</button>
+        </form>
+      </Modal>
+
+      <Modal open={itemModal} title="Tambah Pos Pengeluaran" onClose={() => setItemModal(false)}>
+        <form onSubmit={addExpenseItem}>
+          <div class="field">
+            <label>Nama Pos</label>
+            <input class="input" value={itemName} onInput={(e) => setItemName(e.target.value)} placeholder="Contoh: WiFi / UKT / Servis" required />
+          </div>
+          <div class="field">
+            <label>Nominal (Rp)</label>
+            <input class="input" type="number" inputMode="numeric" value={itemAmt} onInput={(e) => setItemAmt(e.target.value)} placeholder="230000" required />
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label>Kategori</label>
+              <select class="select" value={itemCat} onChange={(e) => setItemCat(e.target.value)}>
+                {allCategories.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
+            </div>
+            <div class="field">
+              <label>Tgl Jatuh Tempo</label>
+              <input class="input" type="number" min="1" max="31" value={itemDue} onInput={(e) => setItemDue(e.target.value)} />
+            </div>
+          </div>
+          <div class="field">
+            <label>Berlaku Untuk</label>
+            <select class="select" value={itemType} onChange={(e) => setItemType(e.target.value)}>
+              <option value="month_only">Bulan {monthLabel(ym)} saja</option>
+              <option value="recurring">Rutin tiap bulan mulai {monthLabel(ym)}</option>
+            </select>
+          </div>
+          <button type="submit" class="btn primary full">Tambah Pos</button>
+        </form>
+      </Modal>
+
+      <Modal open={txModal} title={`Catat Pengeluaran Lainnya (${monthLabel(ym)})`} onClose={() => setTxModal(false)}>
+        <form onSubmit={addUnplannedTx}>
+          <div class="field">
+            <label>Keterangan Pengeluaran</label>
+            <input class="input" value={txName} onInput={(e) => setTxName(e.target.value)} placeholder="Contoh: Tambal ban / Nongkrong / Beli kabel" required />
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label>Nominal (Rp)</label>
+              <input class="input" type="number" inputMode="numeric" value={txAmt} onInput={(e) => setTxAmt(e.target.value)} placeholder="50000" required />
+            </div>
+            <div class="field">
+              <label>Tanggal</label>
+              <input class="input" type="date" value={txDate} onInput={(e) => setTxDate(e.target.value)} />
+            </div>
+          </div>
+          <div class="field">
+            <label>Kategori</label>
+            <select class="select" value={txCat} onChange={(e) => setTxCat(e.target.value)}>
+              {extraCategories.map((c) => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+              <option value="__new__">+ Buat kategori baru...</option>
+            </select>
+          </div>
+          {txCat === '__new__' && (
+            <div class="field">
+              <label>Nama Kategori Baru</label>
+              <input class="input" value={txNewCat} onInput={(e) => setTxNewCat(e.target.value)} placeholder="Contoh: Hobi / Kampus / Motor" required />
+            </div>
+          )}
+          <div class="field">
+            <label>Sifat Pengeluaran</label>
+            <select class="select" value={txBudgetEntry} onChange={(e) => setTxBudgetEntry(e.target.value)}>
+              <option value="">Di luar rencana (kurangi sisa akhir bulan)</option>
+              {summary.expenses.map((exp) => (
+                <option key={exp.id} value={exp.id}>Potong pos: {exp.name}</option>
+              ))}
+            </select>
+          </div>
+          <div class="field">
+            <label>Catatan (opsional)</label>
+            <input class="input" value={txNote} onInput={(e) => setTxNote(e.target.value)} placeholder="GoPay / Cash" />
+          </div>
+          <button type="submit" class="btn primary full">Simpan Pengeluaran</button>
+        </form>
+      </Modal>
+
+      <Modal open={Boolean(editActual)} title="Ubah Realisasi Bulan Ini" onClose={() => setEditActual(null)}>
+        {editActual && (
+          <form onSubmit={saveActualAmount}>
+            <div class="muted" style="margin-bottom:10px">
+              {editActual.name} · Rencana awal: {formatIDR(editActual.plannedAmount, hidden)}
+            </div>
+            <div class="field">
+              <label>Nominal Aktual (Rp)</label>
+              <input class="input" type="number" inputMode="numeric" value={actualVal} onInput={(e) => setActualVal(e.target.value)} />
+            </div>
+            <div class="row">
+              <button
+                type="button"
+                class="btn full"
+                onClick={() => {
+                  setActualVal('');
+                }}
+              >
+                Reset ke Rencana
+              </button>
+              <button type="submit" class="btn primary full">Simpan</button>
+            </div>
+          </form>
+        )}
+      </Modal>
+    </>
+  );
+}

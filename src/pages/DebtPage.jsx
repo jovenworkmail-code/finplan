@@ -1,0 +1,273 @@
+import { useState } from 'preact/hooks';
+import { computeDebtDashboard, computeLimitRestored, simulateNewLoan } from '../engine/debt.js';
+import { formatIDR, formatPercent, monthLabel, addMonths } from '../engine/format.js';
+import { Icon } from '../components/Icons.jsx';
+import { Modal } from '../components/Modal.jsx';
+
+export function DebtPage({ state, onUpdate, notify }) {
+  const ym = state.activeMonth;
+  const hidden = state.settings.privacyMode;
+  const dash = computeDebtDashboard(state.debts, ym);
+
+  const providers = Array.from(new Set((state.debts || []).map((d) => d.provider || 'Lainnya')));
+  const defaultProv = providers.includes('GoPay Pinjam') ? 'GoPay Pinjam' : '';
+  const [provFilter, setProvFilter] = useState(defaultProv);
+  const restored = computeLimitRestored(state.debts, ym, provFilter);
+
+  const [calcPrincipal, setCalcPrincipal] = useState('1780000');
+  const [calcTenor, setCalcTenor] = useState('1');
+  const [calcProvisi, setCalcProvisi] = useState('1');
+  const [calcUpfront, setCalcUpfront] = useState('3.87');
+  const [calcInterest, setCalcInterest] = useState('1.54');
+  const [calcFee, setCalcFee] = useState('4.69');
+  const [calcVat, setCalcVat] = useState('11');
+
+  const sim = simulateNewLoan({
+    principal: Number(calcPrincipal) || 0,
+    tenor: Number(calcTenor) || 1,
+    provisiPct: Number(calcProvisi) || 0,
+    upfrontFeePct: Number(calcUpfront) || 0,
+    monthlyInterestPct: Number(calcInterest) || 0,
+    monthlyFeePct: Number(calcFee) || 0,
+    vatPct: Number(calcVat) || 0
+  });
+
+  const [addModal, setAddModal] = useState(false);
+  const [dName, setDName] = useState('');
+  const [dProv, setDProv] = useState('GoPay Pinjam');
+  const [dPrincipal, setDPrincipal] = useState('');
+  const [dMonthly, setDMonthly] = useState('');
+  const [dTenor, setDTenor] = useState('3');
+  const [dStart, setDStart] = useState(ym);
+  const [dDue, setDDue] = useState('1');
+
+  const saveDebt = (e) => {
+    e.preventDefault();
+    const monthly = Number(dMonthly) || 0;
+    const tenor = Math.max(1, Number(dTenor) || 1);
+    if (!dName.trim() || monthly <= 0) return;
+    onUpdate((prev) => ({
+      ...prev,
+      debts: [
+        ...(prev.debts || []),
+        {
+          id: `debt-${Date.now()}`,
+          name: dName.trim(),
+          provider: dProv.trim() || 'Lainnya',
+          principal: Number(dPrincipal) || monthly * tenor,
+          monthlyInstallment: monthly,
+          tenor,
+          startMonth: dStart || ym,
+          dueDay: Number(dDue) || 1,
+          paidCount: 0
+        }
+      ]
+    }));
+    setDName('');
+    setDPrincipal('');
+    setDMonthly('');
+    setAddModal(false);
+    notify('Pinjaman ditambahkan');
+  };
+
+  const removeDebt = (id) => {
+    onUpdate((prev) => ({
+      ...prev,
+      debts: (prev.debts || []).filter((d) => d.id !== id)
+    }));
+    notify('Pinjaman dihapus');
+  };
+
+  const timelineMonths = [0, 1, 2, 3, 4, 5].map((offset) => {
+    const m = addMonths(ym, offset);
+    const r = computeLimitRestored(state.debts, m, '');
+    return { ym: m, total: r.totalPayment };
+  });
+
+  return (
+    <>
+      <div class="card card-hero">
+        <div class="row-between">
+          <span class="hero-label">Target Bebas Utang (Rp0)</span>
+          <span class="pill green">{Math.round(dash.progressPct * 100)}% terbayar</span>
+        </div>
+        <div class="hero-amount">
+          {dash.debtFreeMonth ? monthLabel(dash.debtFreeMonth, true) : 'Sudah Bebas Utang'}
+        </div>
+        <div class="hero-sub">
+          <span class="pill red">Sisa total: {formatIDR(dash.totalRemainingAll, hidden)}</span>
+          <span class="pill">Pinjaman aktif: {dash.items.length}</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" style={`width:${Math.round(dash.progressPct * 100)}%`} />
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-head">
+          <h3 class="section-title">Timeline Beban Utang (6 Bln)</h3>
+        </div>
+        <div class="list">
+          {timelineMonths.map((t) => (
+            <div key={t.ym} class="row-between" style="padding:4px 0;border-bottom:1px solid var(--border)">
+              <span style="font-weight:700">{monthLabel(t.ym)}</span>
+              <span style={`font-weight:800;color:${t.total === 0 ? 'var(--green)' : 'var(--text)'}`}>
+                {t.total === 0 ? 'Rp0 (Bebas Utang)' : formatIDR(t.total, hidden)}
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-head">
+          <h3 class="section-title">Estimasi Limit Kembali ({monthLabel(ym)})</h3>
+          <select class="select" style="width:auto;padding:5px 8px;font-size:12px" value={provFilter} onChange={(e) => setProvFilter(e.target.value)}>
+            <option value="">Semua Provider</option>
+            {providers.map((p) => (
+              <option key={p} value={p}>{p}</option>
+            ))}
+          </select>
+        </div>
+        <div class="grid-2">
+          <div class="stat-card">
+            <div class="stat-label">Total Bayar Bulan Ini</div>
+            <div class="stat-val red">{formatIDR(restored.totalPayment, hidden)}</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Limit Kembali (Pokok)</div>
+            <div class="stat-val green">{formatIDR(restored.totalPrincipalRestored, hidden)}</div>
+          </div>
+        </div>
+        <div class="muted" style="margin-top:8px">
+          Bunga & biaya layanan bulan ini: {formatIDR(restored.totalFeeInterest, hidden)} (tidak mengembalikan limit).
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-head">
+          <h3 class="section-title">Daftar Pinjaman & Cicilan</h3>
+          <button type="button" class="btn sm primary" onClick={() => setAddModal(true)}>+ Pinjaman</button>
+        </div>
+        {dash.items.length === 0 ? (
+          <div class="muted">Belum ada catatan pinjaman.</div>
+        ) : (
+          <div class="list">
+            {dash.items.map((d) => (
+              <div key={d.id} class="list-item">
+                <div class="item-body">
+                  <div class="item-title">{d.name}</div>
+                  <div class="item-sub">
+                    {d.provider} · {monthLabel(d.startMonth)} s/d {monthLabel(d.endMonth)} ({d.tenor} bln)
+                  </div>
+                  <div class="item-sub">
+                    Pokok/bln: {formatIDR(d.principalPerMonth, hidden)} · Sisa: {d.remainingInstallments}x
+                  </div>
+                </div>
+                <div class="row">
+                  <div class="item-right">
+                    <div class="item-amt">{formatIDR(d.monthlyInstallment, hidden)}</div>
+                    <div class="item-sub">/bulan</div>
+                  </div>
+                  <button type="button" class="icon-btn" style="width:28px;height:28px" onClick={() => removeDebt(d.id)}>
+                    <Icon name="trash" size={14} />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div class="card">
+        <div class="section-head">
+          <h3 class="section-title">Kalkulator Pinjaman Baru</h3>
+          <span class="pill amber">Cek biaya dulu</span>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label>Pinjaman Pokok (Rp)</label>
+            <input class="input" type="number" inputMode="numeric" value={calcPrincipal} onInput={(e) => setCalcPrincipal(e.target.value)} />
+          </div>
+          <div class="field">
+            <label>Tenor (Bulan)</label>
+            <input class="input" type="number" min="1" max="36" value={calcTenor} onInput={(e) => setCalcTenor(e.target.value)} />
+          </div>
+          <div class="field">
+            <label>Provisi (%)</label>
+            <input class="input" type="number" step="0.01" value={calcProvisi} onInput={(e) => setCalcProvisi(e.target.value)} />
+          </div>
+          <div class="field">
+            <label>Layanan di Muka (%)</label>
+            <input class="input" type="number" step="0.01" value={calcUpfront} onInput={(e) => setCalcUpfront(e.target.value)} />
+          </div>
+          <div class="field">
+            <label>Bunga / Bln (%)</label>
+            <input class="input" type="number" step="0.01" value={calcInterest} onInput={(e) => setCalcInterest(e.target.value)} />
+          </div>
+          <div class="field">
+            <label>Layanan / Bln (%)</label>
+            <input class="input" type="number" step="0.01" value={calcFee} onInput={(e) => setCalcFee(e.target.value)} />
+          </div>
+        </div>
+        <div class="field">
+          <label>PPN / VAT dari Biaya Layanan (%)</label>
+          <input class="input" type="number" step="0.1" value={calcVat} onInput={(e) => setCalcVat(e.target.value)} />
+        </div>
+        <div class="grid-2">
+          <div class="stat-card">
+            <div class="stat-label">Dana Cair Bersih</div>
+            <div class="stat-val blue">{formatIDR(sim.netDisbursed, hidden)}</div>
+            <div class="muted">Potongan awal: {formatIDR(sim.totalUpfrontDeduction, hidden)}</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Cicilan / Bulan</div>
+            <div class="stat-val red">{formatIDR(sim.monthlyInstallment, hidden)}</div>
+            <div class="muted">Total bayar: {formatIDR(sim.totalRepayment, hidden)}</div>
+          </div>
+        </div>
+        <div class="muted" style="margin-top:8px">
+          Total biaya pinjaman: <strong style="color:var(--red)">{formatIDR(sim.totalCost, hidden)}</strong> ({formatPercent(sim.effectiveCostPct)} dari dana cair).
+        </div>
+      </div>
+
+      <Modal open={addModal} title="Tambah Pinjaman / Cicilan" onClose={() => setAddModal(false)}>
+        <form onSubmit={saveDebt}>
+          <div class="field">
+            <label>Nama Pinjaman</label>
+            <input class="input" value={dName} onInput={(e) => setDName(e.target.value)} placeholder="Contoh: GoPay Pinjam 1" required />
+          </div>
+          <div class="field">
+            <label>Provider</label>
+            <input class="input" value={dProv} onInput={(e) => setDProv(e.target.value)} placeholder="GoPay Pinjam / Kredivo / Teman" />
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label>Pinjaman Pokok (Rp)</label>
+              <input class="input" type="number" inputMode="numeric" value={dPrincipal} onInput={(e) => setDPrincipal(e.target.value)} placeholder="2115000" />
+            </div>
+            <div class="field">
+              <label>Cicilan / Bln (Rp)</label>
+              <input class="input" type="number" inputMode="numeric" value={dMonthly} onInput={(e) => setDMonthly(e.target.value)} placeholder="848000" required />
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label>Tenor (Bulan)</label>
+              <input class="input" type="number" min="1" value={dTenor} onInput={(e) => setDTenor(e.target.value)} required />
+            </div>
+            <div class="field">
+              <label>Bulan Mulai (YYYY-MM)</label>
+              <input class="input" value={dStart} onInput={(e) => setDStart(e.target.value)} placeholder="2027-01" required />
+            </div>
+          </div>
+          <div class="field">
+            <label>Tanggal Jatuh Tempo</label>
+            <input class="input" type="number" min="1" max="31" value={dDue} onInput={(e) => setDDue(e.target.value)} />
+          </div>
+          <button type="submit" class="btn primary full">Simpan Pinjaman</button>
+        </form>
+      </Modal>
+    </>
+  );
+}

@@ -1,0 +1,250 @@
+import { useState } from 'preact/hooks';
+import { computePockets } from '../engine/pockets.js';
+import { addMonths, formatIDR, formatPercent, monthLabel } from '../engine/format.js';
+import { Icon } from '../components/Icons.jsx';
+import { Modal } from '../components/Modal.jsx';
+import { useDragTick } from '../components/useDragTick.js';
+
+export function PocketsPage({ state, onUpdate, notify }) {
+  const ym = state.activeMonth;
+  const hidden = state.settings.privacyMode;
+  const data = computePockets(state, ym);
+
+  const [editModal, setEditModal] = useState(null);
+  const [editName, setEditName] = useState('');
+  const [editType, setEditType] = useState('');
+  const [editNote, setEditNote] = useState('');
+  const [addModal, setAddModal] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [newAmt, setNewAmt] = useState('');
+
+  const setTransfer = (pocketId, value) => {
+    onUpdate((prev) => {
+      const m = prev.months[ym] || { extraIncomes: [], itemStates: {}, customItems: [], pocketTransfers: {} };
+      const cur = Boolean(m.pocketTransfers?.[pocketId]);
+      if (cur === Boolean(value)) return prev;
+      return {
+        ...prev,
+        months: {
+          ...prev.months,
+          [ym]: {
+            ...m,
+            pocketTransfers: {
+              ...(m.pocketTransfers || {}),
+              [pocketId]: Boolean(value)
+            }
+          }
+        }
+      };
+    });
+  };
+
+  const pocketDrag = useDragTick('pockets-transfer', setTransfer);
+
+  const updateDiscretionary = (field, val) => {
+    onUpdate((prev) => ({
+      ...prev,
+      settings: {
+        ...prev.settings,
+        [field]: val
+      }
+    }));
+  };
+
+  const saveEditPocket = (e) => {
+    e.preventDefault();
+    if (!editModal || !editName.trim()) return;
+    onUpdate((prev) => ({
+      ...prev,
+      pockets: prev.pockets.map((p) =>
+        p.id === editModal.id
+          ? { ...p, name: editName.trim(), type: editType.trim() || p.type, note: editNote.trim() }
+          : p
+      )
+    }));
+    setEditModal(null);
+    notify('Kantong diperbarui');
+  };
+
+  const addCustomPocket = (e) => {
+    e.preventDefault();
+    const amt = Number(newAmt) || 0;
+    if (!newName.trim() || amt <= 0) return;
+    onUpdate((prev) => ({
+      ...prev,
+      pockets: [
+        ...prev.pockets,
+        {
+          id: `pkt-${Date.now()}`,
+          name: newName.trim(),
+          type: 'Kantong Nabung',
+          role: 'custom',
+          fixedAmount: amt,
+          color: '#14b8a6',
+          note: 'Kantong tambahan'
+        }
+      ]
+    }));
+    setNewName('');
+    setNewAmt('');
+    setAddModal(false);
+    notify('Kantong baru ditambahkan');
+  };
+
+  const removeCustomPocket = (id) => {
+    onUpdate((prev) => ({
+      ...prev,
+      pockets: prev.pockets.filter((p) => p.id !== id)
+    }));
+  };
+
+  return (
+    <>
+      <div class="month-bar">
+        <button
+          type="button"
+          class="icon-btn"
+          onClick={() => onUpdate((p) => ({ ...p, activeMonth: addMonths(p.activeMonth, -1) }))}
+        >
+          <Icon name="chev-left" size={18} />
+        </button>
+        <div class="month-bar-label">Kantong · {monthLabel(ym)}</div>
+        <button
+          type="button"
+          class="icon-btn"
+          onClick={() => onUpdate((p) => ({ ...p, activeMonth: addMonths(p.activeMonth, 1) }))}
+        >
+          <Icon name="chev-right" size={18} />
+        </button>
+      </div>
+
+      <div class="card card-hero">
+        <div class="row-between">
+          <span class="hero-label">Sisa di Kantong Utama</span>
+          <span class={`pill ${data.allTransferred ? 'green' : 'amber'}`}>
+            {data.allTransferred ? 'Semua Ditransfer' : 'Belum Selesai'}
+          </span>
+        </div>
+        <div class="hero-amount">{formatIDR(data.mainPocketRemaining, hidden)}</div>
+        <div class="hero-sub">
+          <span class="pill">Masuk: {formatIDR(data.totalIncome, hidden)}</span>
+          <span class="pill green">Sudah pindah: {formatIDR(data.totalTransferred, hidden)}</span>
+          {data.unallocated > 0 && (
+            <span class="pill blue">Buffer kas: {formatIDR(data.unallocated, hidden)}</span>
+          )}
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-head">
+          <h3 class="section-title">Checklist Transfer Hari Gajian</h3>
+          <button type="button" class="btn sm primary" onClick={() => setAddModal(true)}>+ Kantong</button>
+        </div>
+        <div class="list">
+          {data.pockets.map((p) => (
+            <div key={p.id} class={`list-item ${p.transferred ? 'paid' : ''}`} {...pocketDrag.bindRow(p.id)}>
+              <div class="pocket-bar" style={`background:${p.color || '#38bdf8'}`} />
+              <button
+                type="button"
+                class={`check-btn ${p.transferred ? 'checked' : ''}`}
+                {...pocketDrag.bindCheck(p.id, p.transferred)}
+              >
+                {p.transferred && <Icon name="check" size={14} />}
+              </button>
+              <div
+                class="item-body"
+                style="cursor:pointer"
+                onClick={() => {
+                  setEditModal(p);
+                  setEditName(p.name);
+                  setEditType(p.type || '');
+                  setEditNote(p.note || '');
+                }}
+              >
+                <div class="item-title">{p.name}</div>
+                <div class="item-sub">{p.type} · {p.note}</div>
+                {p.extra && p.amount > 0 && (
+                  <div class="item-sub" style="color:var(--green);margin-top:4px">
+                    PU ({Math.round(p.extra.mmPct * 100)}%): {formatIDR(p.extra.mmAmount, hidden)} · Saham ({Math.round(p.extra.eqPct * 100)}%): {formatIDR(p.extra.eqAmount, hidden)}
+                  </div>
+                )}
+              </div>
+              <div class="row">
+                <div class="item-right">
+                  <div class="item-amt">{formatIDR(p.amount, hidden)}</div>
+                </div>
+                {p.role === 'custom' && (
+                  <button type="button" class="icon-btn" style="width:28px;height:28px" onClick={() => removeCustomPocket(p.id)}>
+                    <Icon name="trash" size={14} />
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-head">
+          <h3 class="section-title">Aturan Uang Bebas Pakai</h3>
+          <span class="muted">{formatPercent(state.settings.discretionaryPct, 0)} sisa bersih</span>
+        </div>
+        <div class="grid-2">
+          <div class="field" style="margin-bottom:0">
+            <label>Persentase (%)</label>
+            <input
+              class="input"
+              type="number"
+              min="0"
+              max="100"
+              value={Math.round((state.settings.discretionaryPct || 0) * 100)}
+              onInput={(e) => updateDiscretionary('discretionaryPct', Math.max(0, Math.min(100, Number(e.target.value) || 0)) / 100)}
+            />
+          </div>
+          <div class="field" style="margin-bottom:0">
+            <label>Batas Maks / Bln (Rp)</label>
+            <input
+              class="input"
+              type="number"
+              inputMode="numeric"
+              value={state.settings.discretionaryMax || 0}
+              onInput={(e) => updateDiscretionary('discretionaryMax', Math.max(0, Number(e.target.value) || 0))}
+            />
+          </div>
+        </div>
+      </div>
+
+      <Modal open={Boolean(editModal)} title="Ubah Info Kantong" onClose={() => setEditModal(null)}>
+        <form onSubmit={saveEditPocket}>
+          <div class="field">
+            <label>Nama Kantong</label>
+            <input class="input" value={editName} onInput={(e) => setEditName(e.target.value)} required />
+          </div>
+          <div class="field">
+            <label>Jenis Kantong</label>
+            <input class="input" value={editType} onInput={(e) => setEditType(e.target.value)} placeholder="Kantong Bayar / Nabung / Terkunci" />
+          </div>
+          <div class="field">
+            <label>Catatan</label>
+            <input class="input" value={editNote} onInput={(e) => setEditNote(e.target.value)} />
+          </div>
+          <button type="submit" class="btn primary full">Simpan Perubahan</button>
+        </form>
+      </Modal>
+
+      <Modal open={addModal} title="Tambah Kantong Khusus" onClose={() => setAddModal(false)}>
+        <form onSubmit={addCustomPocket}>
+          <div class="field">
+            <label>Nama Kantong</label>
+            <input class="input" value={newName} onInput={(e) => setNewName(e.target.value)} placeholder="Contoh: Dana Servis / Hadiah" required />
+          </div>
+          <div class="field">
+            <label>Nominal Tetap / Bulan (Rp)</label>
+            <input class="input" type="number" inputMode="numeric" value={newAmt} onInput={(e) => setNewAmt(e.target.value)} placeholder="150000" required />
+          </div>
+          <button type="submit" class="btn primary full">Tambah Kantong</button>
+        </form>
+      </Modal>
+    </>
+  );
+}
