@@ -5,6 +5,7 @@ import { exportBackupJson, exportYearCsv, exportYearExcel } from '../store/expor
 import { parseYm, formatIDR } from '../engine/format.js';
 import { Icon } from '../components/Icons.jsx';
 import { Modal } from '../components/Modal.jsx';
+import { ReportModal } from '../components/ReportModal.jsx';
 
 export function SettingsPage({ state, onUpdate, onReplaceState, notify }) {
   const fileRef = useRef(null);
@@ -14,6 +15,7 @@ export function SettingsPage({ state, onUpdate, onReplaceState, notify }) {
   const [pinInput, setPinInput] = useState('');
   const [pinConfirm, setPinConfirm] = useState('');
   const [newCatName, setNewCatName] = useState('');
+  const [reportOpen, setReportOpen] = useState(false);
 
   const updateSettings = (patch) => {
     onUpdate((prev) => ({
@@ -273,6 +275,9 @@ export function SettingsPage({ state, onUpdate, onReplaceState, notify }) {
           <button type="button" class="btn primary" onClick={handleBackup}>Backup JSON</button>
           <button type="button" class="btn" onClick={() => fileRef.current?.click()}>Import JSON</button>
         </div>
+        <button type="button" class="btn full" style="margin-bottom:8px" onClick={() => setReportOpen(true)}>
+          Generate Report (PDF / Teks / Excel)
+        </button>
         <div class="grid-2">
           <button type="button" class="btn" onClick={() => exportYearExcel(state, year)}>Export Excel {year}</button>
           <button type="button" class="btn" onClick={() => exportYearCsv(state, year)}>Export CSV {year}</button>
@@ -329,6 +334,13 @@ export function SettingsPage({ state, onUpdate, onReplaceState, notify }) {
           <button type="submit" class="btn primary full">Aktifkan PIN</button>
         </form>
       </Modal>
+      <ReportModal
+        open={reportOpen}
+        state={state}
+        initialScope="month"
+        onClose={() => setReportOpen(false)}
+        notify={notify}
+      />
     </>
   );
 }

@@ -29,7 +29,7 @@ const HELP_GUIDES = {
       { title: 'Drag-Tick (Geser Centang)', desc: 'Tahan dan geser jari melewati beberapa lingkaran centang sekaligus untuk melunasi banyak tagihan cepat.' },
       { title: 'Ubah Nominal Realisasi', desc: 'Tap nama tagihan (bukan lingkarannya) jika nominal bayar aktual berbeda dari rencana awal.' },
       { title: 'Pos Potong Jatah', desc: 'Saat jatah pos seperti Oli Motor atau Bensin habis dipakai lewat Catat Cepat, pos otomatis tercentang lunas.' },
-      { title: 'Export Excel & CSV', desc: 'Di tampilan Tahun, tap "Excel" atau "CSV" untuk mengunduh laporan 12 bulan.' }
+      { title: 'Generate Report & Export', desc: 'Tap "Laporan" untuk membuat laporan bulanan/tahunan siap cetak PDF, salin teks, unduh HTML, Excel, atau CSV.' }
     ]
   },
   pockets: {

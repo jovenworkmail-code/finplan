@@ -4,6 +4,7 @@ import { addMonths, formatIDR, formatCompactIDR, monthLabel, monthShort, parseYm
 import { exportYearCsv, exportYearExcel } from '../store/export.js';
 import { Icon } from '../components/Icons.jsx';
 import { Modal } from '../components/Modal.jsx';
+import { ReportModal } from '../components/ReportModal.jsx';
 import { BarChart } from '../components/BarChart.jsx';
 import { useDragTick } from '../components/useDragTick.js';
 
@@ -37,6 +38,7 @@ export function MonthlyPage({ state, onUpdate, notify }) {
 
   const [editActual, setEditActual] = useState(null);
   const [actualVal, setActualVal] = useState('');
+  const [reportOpen, setReportOpen] = useState(false);
 
   const summary = computeMonthSummary(state, ym);
   const { year } = parseYm(ym);
@@ -366,7 +368,10 @@ export function MonthlyPage({ state, onUpdate, notify }) {
           <div class="card">
             <div class="section-head">
               <h3 class="section-title">Pemasukan</h3>
-              <button type="button" class="link-btn" onClick={() => setIncomeModal(true)}>+ Tambah</button>
+              <div class="row" style="gap:4px">
+                <button type="button" class="link-btn muted-link" onClick={() => setReportOpen(true)}>Laporan</button>
+                <button type="button" class="link-btn" onClick={() => setIncomeModal(true)}>+ Tambah</button>
+              </div>
             </div>
             <div class="list">
               {summary.incomes.map((inc) => (
@@ -542,7 +547,8 @@ export function MonthlyPage({ state, onUpdate, notify }) {
               <h3 class="section-title">Ringkasan {year}</h3>
               <div class="row" style="gap:4px">
                 <button type="button" class="link-btn muted-link" onClick={() => exportYearCsv(state, year)}>CSV</button>
-                <button type="button" class="link-btn" onClick={() => exportYearExcel(state, year)}>Excel</button>
+                <button type="button" class="link-btn muted-link" onClick={() => exportYearExcel(state, year)}>Excel</button>
+                <button type="button" class="link-btn" onClick={() => setReportOpen(true)}>Laporan</button>
               </div>
             </div>
             <div class="grid-2" style="margin-bottom:12px">
@@ -750,6 +756,13 @@ export function MonthlyPage({ state, onUpdate, notify }) {
           </form>
         )}
       </Modal>
+      <ReportModal
+        open={reportOpen}
+        state={state}
+        initialScope={viewMode}
+        onClose={() => setReportOpen(false)}
+        notify={notify}
+      />
     </>
   );
 }
