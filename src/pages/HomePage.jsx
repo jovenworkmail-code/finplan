@@ -262,15 +262,15 @@ export function HomePage({ state, onUpdate, onNavigate, notify }) {
                   })
                 }
               >
-                <div class="preset-btn-stack">
-                  <span class="preset-name">{p.name}</span>
+                <span class="preset-name">{p.name}</span>
+                <div class="preset-bottom">
+                  <span class="preset-amt">{formatCompactIDR(p.amount, hidden)}</span>
                   {linked && (
                     <span class={`preset-sub ${linked.paid ? 'done' : ''}`}>
                       {linked.paid ? 'Lunas' : `Sisa ${formatCompactIDR(linked.remainingBudget, hidden)}`}
                     </span>
                   )}
                 </div>
-                <span class="preset-amt">{formatCompactIDR(p.amount, hidden)}</span>
               </button>
             );
           })}
