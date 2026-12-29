@@ -336,37 +336,37 @@ export function MonthlyPage({ state, onUpdate, notify }) {
             </button>
           </div>
 
-          <div class="grid-2">
-            <div class="stat-card">
+          <div class="stat-strip rows-2">
+            <div class="stat-cell">
               <div class="stat-label">Pemasukan Diterima</div>
               <div class="stat-val blue">{formatIDR(summary.totalReceivedIncome, hidden)}</div>
-              <div class="muted">Rencana: {formatCompactIDR(summary.totalIncome, hidden)}</div>
+              <div class="muted">Rencana {formatCompactIDR(summary.totalIncome, hidden)}</div>
             </div>
-            <div class="stat-card">
+            <div class="stat-cell">
               <div class="stat-label">Total Pengeluaran</div>
               <div class="stat-val red">{formatIDR(summary.totalExpense, hidden)}</div>
-              <div class="muted">{summary.paidCount}/{summary.totalBillsCount} pos lunas</div>
+              <div class="muted">{summary.paidCount}/{summary.totalBillsCount} lunas</div>
             </div>
-            <div class="stat-card">
+            <div class="stat-cell">
               <div class="stat-label">Sisa Uang Real</div>
               <div class={`stat-val ${summary.currentCashBalance >= 0 ? 'green' : 'red'}`}>
                 {formatIDR(summary.currentCashBalance, hidden)}
               </div>
-              <div class="muted">Sudah lunas: {formatCompactIDR(summary.paidBillsTotal, hidden)}</div>
+              <div class="muted">Lunas {formatCompactIDR(summary.paidBillsTotal, hidden)}</div>
             </div>
-            <div class="stat-card">
-              <div class="stat-label">Proyeksi Sisa Akhir</div>
+            <div class="stat-cell">
+              <div class="stat-label">Proyeksi Sisa</div>
               <div class={`stat-val ${summary.projectedRemainder >= 0 ? 'green' : 'red'}`}>
                 {formatIDR(summary.projectedRemainder, hidden)}
               </div>
-              <div class="muted">Tabungan: {formatCompactIDR(summary.savingsAllocation, hidden)}</div>
+              <div class="muted">Tabung {formatCompactIDR(summary.savingsAllocation, hidden)}</div>
             </div>
           </div>
 
           <div class="card">
             <div class="section-head">
-              <h3 class="section-title">Pemasukan (Centang jika sudah masuk)</h3>
-              <button type="button" class="btn sm primary" onClick={() => setIncomeModal(true)}>+ Tambah</button>
+              <h3 class="section-title">Pemasukan</h3>
+              <button type="button" class="link-btn" onClick={() => setIncomeModal(true)}>+ Tambah</button>
             </div>
             <div class="list">
               {summary.incomes.map((inc) => (
@@ -403,25 +403,21 @@ export function MonthlyPage({ state, onUpdate, notify }) {
           <div class="card">
             <div class="section-head">
               <div>
-                <h3 class="section-title">Checklist Pengeluaran</h3>
-                <div class="muted">{summary.paidCount}/{summary.totalBillsCount} lunas ({billProgress}%)</div>
+                <h3 class="section-title">Pengeluaran</h3>
+                <div class="muted">{summary.paidCount} dari {summary.totalBillsCount} pos lunas ({billProgress}%)</div>
               </div>
-              <div class="row">
-                <button type="button" class="btn sm" onClick={copyCustomToNextMonth}>Berikut →</button>
-                <button type="button" class="btn sm primary" onClick={() => setItemModal(true)}>+ Pos</button>
-              </div>
+              <button type="button" class="link-btn" onClick={() => setItemModal(true)}>+ Pos</button>
             </div>
-            <div class="progress-track" style="margin:0 0 10px">
+            <div class="progress-track" style="margin:0 0 12px">
               <div class="progress-fill" style={`width:${billProgress}%`} />
             </div>
 
-            <div class="row pill-scroll" style="padding-bottom:4px;margin-bottom:8px">
+            <div class="row pill-scroll" style="gap:4px;padding-bottom:4px;margin-bottom:8px">
               {filterCategories.map((cat) => (
                 <button
                   key={cat}
                   type="button"
-                  class={`btn sm ${catFilter === cat ? 'primary' : ''}`}
-                  style="white-space:nowrap"
+                  class={`filter-tab ${catFilter === cat ? 'active' : ''}`}
                   onClick={() => setCatFilter(cat)}
                 >
                   {cat}
@@ -488,14 +484,14 @@ export function MonthlyPage({ state, onUpdate, notify }) {
           <div class="card">
             <div class="section-head">
               <div>
-                <h3 class="section-title">Di Luar Rencana & Harian ({summary.transactions.length})</h3>
+                <h3 class="section-title">Catatan Harian ({summary.transactions.length})</h3>
                 <div class="muted">
-                  Di luar rencana: {formatIDR(summary.unplannedTotal, hidden)} · Total catatan: {formatIDR(summary.dailyTransactionsTotal, hidden)}
+                  Di luar rencana: {formatIDR(summary.unplannedTotal, hidden)}
                 </div>
               </div>
               <button
                 type="button"
-                class="btn sm primary"
+                class="link-btn"
                 onClick={() => {
                   setTxDate(todayIso().startsWith(ym) ? todayIso() : `${ym}-01`);
                   setTxModal(true);
@@ -543,10 +539,10 @@ export function MonthlyPage({ state, onUpdate, notify }) {
         <>
           <div class="card">
             <div class="section-head">
-              <h3 class="section-title">Ringkasan Setahun {year}</h3>
-              <div class="row">
-                <button type="button" class="btn sm" onClick={() => exportYearCsv(state, year)}>CSV</button>
-                <button type="button" class="btn sm primary" onClick={() => exportYearExcel(state, year)}>Excel</button>
+              <h3 class="section-title">Ringkasan {year}</h3>
+              <div class="row" style="gap:4px">
+                <button type="button" class="link-btn muted-link" onClick={() => exportYearCsv(state, year)}>CSV</button>
+                <button type="button" class="link-btn" onClick={() => exportYearExcel(state, year)}>Excel</button>
               </div>
             </div>
             <div class="grid-2" style="margin-bottom:12px">

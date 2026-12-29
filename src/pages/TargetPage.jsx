@@ -361,8 +361,8 @@ export function TargetPage({ state, onUpdate, notify }) {
 
           <div class="card">
             <div class="section-head">
-              <h3 class="section-title">Pos Pengeluaran Trip ({trip.items.length})</h3>
-              <button type="button" class="btn sm primary" onClick={() => setBudgetModal(true)}>+ Item</button>
+              <h3 class="section-title">Pos Pengeluaran ({trip.items.length})</h3>
+              <button type="button" class="link-btn" onClick={() => setBudgetModal(true)}>+ Item</button>
             </div>
             <div class="list">
               {trip.items.map((item) => (
@@ -400,7 +400,7 @@ export function TargetPage({ state, onUpdate, notify }) {
         <div class="card">
           <div class="section-head">
             <h3 class="section-title">Pantau Harga Tiket</h3>
-            <button type="button" class="btn sm primary" onClick={() => setTicketModal(true)}>+ Catat Harga</button>
+            <button type="button" class="link-btn" onClick={() => setTicketModal(true)}>+ Catat</button>
           </div>
           {(state.ticketWatchlist || []).length === 0 ? (
             <div class="muted">Belum ada catatan harga tiket. Tambahkan saat cek Google Flights atau Skyscanner.</div>

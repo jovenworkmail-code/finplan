@@ -180,15 +180,20 @@ export function HomePage({ state, onUpdate, onNavigate, notify }) {
     <>
       <div class="card card-hero">
         <div class="row-between">
-          <span class="hero-label">Sisa Uang Real ({monthLabel(ym)})</span>
-          <span class="pill blue">Gajian {daysLeft} hari lagi</span>
+          <span class="hero-label">Sisa Uang Real · {monthLabel(ym)}</span>
+          <span class="pill blue">Gajian {daysLeft}h</span>
         </div>
         <div class="hero-amount">{formatIDR(summary.currentCashBalance, hidden)}</div>
-        <div class="hero-sub">
-          <span class={`pill ${summary.projectedRemainder >= 0 ? 'green' : 'red'}`}>
-            Proyeksi akhir: {formatIDR(summary.projectedRemainder, hidden)}
+        <div class="hero-meta">
+          <span>
+            Proyeksi akhir: <strong style={`color:${summary.projectedRemainder >= 0 ? 'var(--green)' : 'var(--red)'}`}>{formatIDR(summary.projectedRemainder, hidden)}</strong>
           </span>
-          {summary.totalReceivedIncome === 0 && summary.pendingIncome > 0 ? (
+          {summary.totalReceivedIncome > 0 && (
+            <span>Aman/hari: <strong>{formatIDR(dailySafe, hidden)}</strong></span>
+          )}
+        </div>
+        {summary.totalReceivedIncome === 0 && summary.pendingIncome > 0 && (
+          <div class="hero-sub">
             <button
               type="button"
               class="pill amber"
@@ -197,29 +202,25 @@ export function HomePage({ state, onUpdate, onNavigate, notify }) {
             >
               Belum gajian · Tap jika gaji masuk
             </button>
-          ) : (
-            <span class="pill">
-              Jatah aman/hari: {formatIDR(dailySafe, hidden)}
-            </span>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
-      <div class="grid-2">
-        <div class="stat-card" style="cursor:pointer" onClick={() => onNavigate('monthly')}>
+      <div class="stat-strip">
+        <div class="stat-cell" onClick={() => onNavigate('monthly')}>
           <div class="stat-label">Progres Tagihan</div>
           <div class="stat-val blue">{summary.paidCount} / {summary.totalBillsCount} lunas</div>
-          <div class="muted">Belum bayar: {formatCompactIDR(summary.unpaidBillsTotal, hidden)}</div>
+          <div class="muted">Sisa {formatCompactIDR(summary.unpaidBillsTotal, hidden)}</div>
           <div class="mini-progress">
             <div class="mini-progress-fill" style={`width:${billProgress}%`} />
           </div>
         </div>
-        <div class="stat-card" style="cursor:pointer" onClick={() => onNavigate('debt')}>
-          <div class="stat-label">Target Bebas Utang</div>
+        <div class="stat-cell" onClick={() => onNavigate('debt')}>
+          <div class="stat-label">Bebas Utang</div>
           <div class="stat-val green">
-            {debtDash.debtFreeMonth ? monthLabel(debtDash.debtFreeMonth) : 'Bebas Utang'}
+            {debtDash.debtFreeMonth ? monthLabel(debtDash.debtFreeMonth) : 'Lunas'}
           </div>
-          <div class="muted">Sisa: {formatCompactIDR(debtDash.totalRemainingAll, hidden)}</div>
+          <div class="muted">Sisa {formatCompactIDR(debtDash.totalRemainingAll, hidden)}</div>
           <div class="mini-progress">
             <div class="mini-progress-fill green" style={`width:${debtProgress}%`} />
           </div>
@@ -228,18 +229,18 @@ export function HomePage({ state, onUpdate, onNavigate, notify }) {
 
       <div class="card">
         <div class="section-head">
-          <h3 class="section-title">Catat Cepat & Di Luar Rencana</h3>
-          <div class="row">
-            <button type="button" class="btn sm" onClick={() => setPresetModal(true)}>+ Preset</button>
+          <h3 class="section-title">Catat Cepat</h3>
+          <div class="row" style="gap:4px">
+            <button type="button" class="link-btn muted-link" onClick={() => setPresetModal(true)}>+ Preset</button>
             <button
               type="button"
-              class="btn sm primary"
+              class="link-btn"
               onClick={() => {
                 setTxDate(todayIso().startsWith(ym) ? todayIso() : `${ym}-01`);
                 setQuickOpen(true);
               }}
             >
-              + Lainnya
+              + Catat
             </button>
           </div>
         </div>
@@ -304,8 +305,8 @@ export function HomePage({ state, onUpdate, onNavigate, notify }) {
 
       <div class="card">
         <div class="section-head">
-          <h3 class="section-title">Tagihan Terdekat Belum Lunas</h3>
-          <button type="button" class="btn sm" onClick={() => onNavigate('monthly')}>Semua</button>
+          <h3 class="section-title">Tagihan Terdekat</h3>
+          <button type="button" class="link-btn" onClick={() => onNavigate('monthly')}>Semua ›</button>
         </div>
         {summary.unpaidList.length === 0 ? (
           <div class="muted">Semua tagihan bulan {monthLabel(ym)} sudah lunas.</div>

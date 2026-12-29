@@ -155,10 +155,10 @@ export function PocketsPage({ state, onUpdate, notify }) {
       <div class="card">
         <div class="section-head">
           <div>
-            <h3 class="section-title">Checklist Transfer Hari Gajian</h3>
-            <div class="muted">{donePockets}/{activePockets.length} kantong selesai · tap salin untuk Bank Jago</div>
+            <h3 class="section-title">Transfer Hari Gajian</h3>
+            <div class="muted">{donePockets}/{activePockets.length} selesai · tap ikon salin untuk Bank Jago</div>
           </div>
-          <button type="button" class="btn sm primary" onClick={() => setAddModal(true)}>+ Kantong</button>
+          <button type="button" class="link-btn" onClick={() => setAddModal(true)}>+ Kantong</button>
         </div>
         <div class="list">
           {data.pockets.map((p) => (

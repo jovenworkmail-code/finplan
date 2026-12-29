@@ -156,8 +156,8 @@ export function DebtPage({ state, onUpdate, notify }) {
 
       <div class="card">
         <div class="section-head">
-          <h3 class="section-title">Daftar Pinjaman & Cicilan</h3>
-          <button type="button" class="btn sm primary" onClick={() => setAddModal(true)}>+ Pinjaman</button>
+          <h3 class="section-title">Daftar Pinjaman</h3>
+          <button type="button" class="link-btn" onClick={() => setAddModal(true)}>+ Pinjaman</button>
         </div>
         {dash.items.length === 0 ? (
           <div class="muted">Belum ada catatan pinjaman.</div>
