@@ -12,7 +12,7 @@ import {
   parseYm
 } from '../engine/format.js';
 import { Icon } from '../components/Icons.jsx';
-import { BrandIcon } from '../components/BrandIcon.jsx';
+import { BrandIcon, IconPicker } from '../components/BrandIcon.jsx';
 import { Modal } from '../components/Modal.jsx';
 import { ReminderModal } from '../components/ReminderModal.jsx';
 import { useDragTick } from '../components/useDragTick.js';
@@ -77,6 +77,7 @@ export function HomePage({ state, onUpdate, onNavigate, notify }) {
   const [pAmt, setPAmt] = useState('');
   const [pCat, setPCat] = useState((state.categories && state.categories[0]) || 'Di Luar Rencana');
   const [pBudgetEntry, setPBudgetEntry] = useState('');
+  const [pIcon, setPIcon] = useState('');
 
   const allCategories = Array.from(new Set([
     ...(state.categories || ['Di Luar Rencana', 'Lainnya']),
@@ -162,13 +163,15 @@ export function HomePage({ state, onUpdate, onNavigate, notify }) {
           name: pName.trim(),
           amount: amt,
           category: pCat || 'Di Luar Rencana',
-          budgetEntryId: pBudgetEntry || ''
+          budgetEntryId: pBudgetEntry || '',
+          icon: pIcon || ''
         }
       ]
     }));
     setPName('');
     setPAmt('');
     setPBudgetEntry('');
+    setPIcon('');
     setPresetModal(false);
     notify('Preset baru ditambahkan');
   };
@@ -371,7 +374,7 @@ export function HomePage({ state, onUpdate, onNavigate, notify }) {
                   aria-label="Tandai lunas"
                   {...homeBillDrag.bindCheck(item.id, false)}
                 />
-                <BrandIcon name={item.name} category={item.category} size={28} />
+                <BrandIcon name={item.name} category={item.category} icon={item.icon} size={28} />
                 <div class="item-body">
                   <div class="item-title">{item.name}</div>
                   <div class="item-sub">{item.category} · Tgl {item.dueDay}</div>
@@ -517,6 +520,7 @@ export function HomePage({ state, onUpdate, onNavigate, notify }) {
               ))}
             </select>
           </div>
+          <IconPicker value={pIcon} onChange={setPIcon} name={pName} category={pCat} />
           <button type="submit" class="btn primary full">Simpan Preset</button>
         </form>
       </Modal>

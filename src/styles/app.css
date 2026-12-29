@@ -1221,8 +1221,9 @@ body {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
+  overflow: hidden;
   padding: 12px;
   border-radius: 15px;
   background: var(--surface-2);
@@ -1290,9 +1291,17 @@ body {
 
 .kanban-foot {
   display: flex;
-  align-items: flex-end;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.kanban-foot-row {
+  display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 6px;
+  min-width: 0;
 }
 
 .kanban-amt {
@@ -1300,19 +1309,25 @@ body {
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .kanban-meta {
   font-size: 10.5px;
   color: var(--text-muted);
-  margin-top: 1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
 }
 
 .kanban-done-tag {
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  padding: 3px 7px;
+  padding: 2px 7px;
   border-radius: 999px;
   font-size: 10px;
   font-weight: 700;
@@ -1320,6 +1335,40 @@ body {
   color: var(--green);
   white-space: nowrap;
   flex-shrink: 0;
+}
+
+.btn-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.icon-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.icon-pick-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 7px 4px;
+  border-radius: 11px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.icon-pick-btn.active {
+  border-color: var(--primary);
+  background: var(--primary-bg);
+  color: var(--primary);
 }
 
 .settings-menu-row {

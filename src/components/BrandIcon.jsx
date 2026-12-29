@@ -156,8 +156,27 @@ function BrandGlyph({ kind, iconSize }) {
   }
 }
 
-export function BrandIcon({ name, category, size = 30 }) {
-  const kind = detectBrand(name, category);
+export const ICON_OPTIONS = [
+  { id: '', label: 'Auto' },
+  { id: 'gopay', label: 'GoPay' },
+  { id: 'spay', label: 'SPay' },
+  { id: 'kredivo', label: 'Kredivo' },
+  { id: 'tiktok', label: 'TikTok' },
+  { id: 'person', label: 'Teman' },
+  { id: 'ukt', label: 'Kuliah' },
+  { id: 'wifi', label: 'WiFi' },
+  { id: 'ai', label: 'AI' },
+  { id: 'gym', label: 'Gym' },
+  { id: 'fuel', label: 'Bensin' },
+  { id: 'food', label: 'Makan' },
+  { id: 'motor', label: 'Motor' },
+  { id: 'laundry', label: 'Laundry' },
+  { id: 'emergency', label: 'Darurat' },
+  { id: 'debt', label: 'Tagihan' }
+];
+
+export function BrandIcon({ name, category, icon = '', size = 30 }) {
+  const kind = icon && BRAND_STYLE[icon] ? icon : detectBrand(name, category);
   const st = BRAND_STYLE[kind] || BRAND_STYLE.other;
   const iconSize = Math.round(size * 0.56);
   return (
@@ -168,5 +187,30 @@ export function BrandIcon({ name, category, size = 30 }) {
     >
       <BrandGlyph kind={kind} iconSize={iconSize} />
     </span>
+  );
+}
+
+export function IconPicker({ value = '', onChange, name = '', category = '' }) {
+  return (
+    <div class="field">
+      <label>Ikon</label>
+      <div class="icon-picker-grid">
+        {ICON_OPTIONS.map((opt) => {
+          const active = (value || '') === opt.id;
+          return (
+            <button
+              key={opt.id || 'auto'}
+              type="button"
+              class={`icon-pick-btn ${active ? 'active' : ''}`}
+              onClick={() => onChange(opt.id)}
+              title={opt.label}
+            >
+              <BrandIcon name={name} category={category} icon={opt.id} size={24} />
+              <span>{opt.label}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
   );
 }

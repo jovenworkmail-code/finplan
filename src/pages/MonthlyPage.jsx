@@ -3,7 +3,7 @@ import { computeMonthSummary, computeYearSummary } from '../engine/cashflow.js';
 import { addMonths, formatIDR, formatCompactIDR, monthLabel, monthShort, parseYm, todayIso } from '../engine/format.js';
 import { exportYearCsv, exportYearExcel } from '../store/export.js';
 import { Icon } from '../components/Icons.jsx';
-import { BrandIcon } from '../components/BrandIcon.jsx';
+import { BrandIcon, IconPicker } from '../components/BrandIcon.jsx';
 import { Modal } from '../components/Modal.jsx';
 import { ReportModal } from '../components/ReportModal.jsx';
 import { BarChart } from '../components/BarChart.jsx';
@@ -46,6 +46,7 @@ export function MonthlyPage({ state, onUpdate, notify }) {
   const [itemCat, setItemCat] = useState('Rutin Wajib');
   const [itemType, setItemType] = useState('month_only');
   const [itemDue, setItemDue] = useState('1');
+  const [itemIcon, setItemIcon] = useState('');
 
   const [txModal, setTxModal] = useState(false);
   const [txName, setTxName] = useState('');
@@ -66,6 +67,7 @@ export function MonthlyPage({ state, onUpdate, notify }) {
   const [editDue, setEditDue] = useState('1');
   const [editStart, setEditStart] = useState('');
   const [editEnd, setEditEnd] = useState('');
+  const [editIcon, setEditIcon] = useState('');
 
   const [editIncome, setEditIncome] = useState(null);
   const [editIncName, setEditIncName] = useState('');
@@ -85,6 +87,7 @@ export function MonthlyPage({ state, onUpdate, notify }) {
       setEditDue(String(rec?.dueDay || exp.dueDay || 10));
       setEditStart(rec?.startMonth || '');
       setEditEnd(rec?.endMonth || '');
+      setEditIcon(rec?.icon || '');
     } else if (exp.source === 'custom') {
       setEditName(exp.name);
       setEditCat(exp.category || 'Biaya Hidup');
@@ -93,6 +96,7 @@ export function MonthlyPage({ state, onUpdate, notify }) {
       setEditDue(String(exp.dueDay || 15));
       setEditStart('');
       setEditEnd('');
+      setEditIcon(exp.icon || '');
     }
   };
 
@@ -111,7 +115,8 @@ export function MonthlyPage({ state, onUpdate, notify }) {
             category: editCat,
             dueDay: Math.max(1, Math.min(31, Number(editDue) || 10)),
             startMonth: editStart.trim() || r.startMonth,
-            endMonth: editEnd.trim() || ''
+            endMonth: editEnd.trim() || '',
+            icon: editIcon || ''
           };
           if (r.mode === 'per_day') {
             next.dailyAmount = num;
@@ -134,7 +139,7 @@ export function MonthlyPage({ state, onUpdate, notify }) {
               ...m,
               customItems: (m.customItems || []).map((c) =>
                 c.id === editActual.refId
-                  ? { ...c, name: editName.trim(), category: editCat, amount: num, dueDay: Math.max(1, Math.min(31, Number(editDue) || 15)) }
+                  ? { ...c, name: editName.trim(), category: editCat, amount: num, dueDay: Math.max(1, Math.min(31, Number(editDue) || 15)), icon: editIcon || '' }
                   : c
               )
             }
@@ -355,7 +360,8 @@ export function MonthlyPage({ state, onUpdate, notify }) {
             mode: 'fixed',
             amount: amt,
             startMonth: ym,
-            dueDay: Number(itemDue) || 10
+            dueDay: Number(itemDue) || 10,
+            icon: itemIcon || ''
           }
         ]
       }));
@@ -376,7 +382,8 @@ export function MonthlyPage({ state, onUpdate, notify }) {
                   name: itemName.trim(),
                   category: itemCat,
                   amount: amt,
-                  dueDay: Number(itemDue) || 15
+                  dueDay: Number(itemDue) || 15,
+                  icon: itemIcon || ''
                 }
               ]
             }
@@ -387,6 +394,7 @@ export function MonthlyPage({ state, onUpdate, notify }) {
     }
     setItemName('');
     setItemAmt('');
+    setItemIcon('');
     setItemModal(false);
   };
 
@@ -513,7 +521,7 @@ export function MonthlyPage({ state, onUpdate, notify }) {
       }}
     >
       <div class="kanban-top">
-        <BrandIcon name={exp.name} category={exp.category} size={30} />
+        <BrandIcon name={exp.name} category={exp.category} icon={exp.icon} size={30} />
         <div class="row" style="gap:2px">
           <button
             type="button"
@@ -543,23 +551,23 @@ export function MonthlyPage({ state, onUpdate, notify }) {
       </div>
       <div class="kanban-name">{exp.name}</div>
       <div class="kanban-foot">
-        <div>
-          <div class="kanban-amt">
-            {exp.loggedSpent > 0 && !exp.paid
-              ? formatIDR(exp.remainingBudget, hidden)
-              : formatIDR(exp.amount, hidden)}
-          </div>
+        <div class="kanban-amt">
+          {exp.loggedSpent > 0 && !exp.paid
+            ? formatIDR(exp.remainingBudget, hidden)
+            : formatIDR(exp.amount, hidden)}
+        </div>
+        <div class="kanban-foot-row">
           <div class="kanban-meta">
             {exp.loggedSpent > 0 && !exp.paid
               ? `sisa dr ${formatCompactIDR(exp.amount, hidden)}`
               : `Tgl ${exp.dueDay || 1}`}
           </div>
+          {exp.paid && (
+            <span class="kanban-done-tag">
+              <Icon name="check" size={10} /> Lunas
+            </span>
+          )}
         </div>
-        {exp.paid && (
-          <span class="kanban-done-tag">
-            <Icon name="check" size={11} /> Lunas
-          </span>
-        )}
       </div>
     </div>
   );
@@ -576,7 +584,7 @@ export function MonthlyPage({ state, onUpdate, notify }) {
         >
           {exp.paid && <Icon name="check" size={14} />}
         </button>
-        <BrandIcon name={exp.name} category={exp.category} size={28} />
+        <BrandIcon name={exp.name} category={exp.category} icon={exp.icon} size={28} />
         <div
           class="item-body"
           style="cursor:pointer"
@@ -970,6 +978,7 @@ export function MonthlyPage({ state, onUpdate, notify }) {
               <option value="recurring">Rutin tiap bulan mulai {monthLabel(ym)}</option>
             </select>
           </div>
+          <IconPicker value={itemIcon} onChange={setItemIcon} name={itemName} category={itemCat} />
           <button type="submit" class="btn primary full">Tambah Pos</button>
         </form>
       </Modal>
@@ -1121,6 +1130,7 @@ export function MonthlyPage({ state, onUpdate, notify }) {
                     </div>
                   </div>
                 )}
+                <IconPicker value={editIcon} onChange={setEditIcon} name={editName} category={editCat} />
                 <div class="row">
                   {editActual.source === 'recurring' && (
                     <button type="button" class="btn danger full" onClick={deleteRecurringRule}>

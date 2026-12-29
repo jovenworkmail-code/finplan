@@ -5,7 +5,7 @@ import { exportBackupJson, exportYearCsv, exportYearExcel } from '../store/expor
 import { computeMonthSummary } from '../engine/cashflow.js';
 import { parseYm, formatIDR, formatCompactIDR } from '../engine/format.js';
 import { Icon } from '../components/Icons.jsx';
-import { BrandIcon } from '../components/BrandIcon.jsx';
+import { BrandIcon, IconPicker } from '../components/BrandIcon.jsx';
 import { Modal } from '../components/Modal.jsx';
 import { ReportModal } from '../components/ReportModal.jsx';
 import { ReminderModal } from '../components/ReminderModal.jsx';
@@ -39,6 +39,7 @@ export function SettingsPage({ state, onUpdate, onReplaceState, storageStatus = 
   const [rDue, setRDue] = useState('10');
   const [rStart, setRStart] = useState(state.activeMonth);
   const [rEnd, setREnd] = useState('');
+  const [rIcon, setRIcon] = useState('');
 
   const [presetModal, setPresetModal] = useState(false);
   const [editingPresetId, setEditingPresetId] = useState(null);
@@ -46,6 +47,7 @@ export function SettingsPage({ state, onUpdate, onReplaceState, storageStatus = 
   const [pAmt, setPAmt] = useState('');
   const [pCat, setPCat] = useState('Biaya Hidup');
   const [pBudgetEntry, setPBudgetEntry] = useState('');
+  const [pIcon, setPIcon] = useState('');
 
   const allCategories = Array.from(new Set([
     'Utang & Cicilan',
@@ -135,6 +137,7 @@ export function SettingsPage({ state, onUpdate, onReplaceState, storageStatus = 
     setRDue('10');
     setRStart(state.activeMonth);
     setREnd('');
+    setRIcon('');
     setRecModal(true);
   };
 
@@ -147,6 +150,7 @@ export function SettingsPage({ state, onUpdate, onReplaceState, storageStatus = 
     setRDue(String(r.dueDay || 10));
     setRStart(r.startMonth || state.activeMonth);
     setREnd(r.endMonth || '');
+    setRIcon(r.icon || '');
     setRecModal(true);
   };
 
@@ -160,7 +164,8 @@ export function SettingsPage({ state, onUpdate, onReplaceState, storageStatus = 
       mode: rMode,
       dueDay: Math.max(1, Math.min(31, Number(rDue) || 10)),
       startMonth: rStart.trim() || state.activeMonth,
-      endMonth: rEnd.trim() || ''
+      endMonth: rEnd.trim() || '',
+      icon: rIcon || ''
     };
     if (rMode === 'per_day') {
       base.dailyAmount = amt;
@@ -200,6 +205,7 @@ export function SettingsPage({ state, onUpdate, onReplaceState, storageStatus = 
     setPAmt(String(p.amount || 0));
     setPCat(p.category || 'Biaya Hidup');
     setPBudgetEntry(p.budgetEntryId || '');
+    setPIcon(p.icon || '');
     setPresetModal(true);
   };
 
@@ -209,6 +215,7 @@ export function SettingsPage({ state, onUpdate, onReplaceState, storageStatus = 
     setPAmt('');
     setPCat((state.categories && state.categories[0]) || 'Di Luar Rencana');
     setPBudgetEntry('');
+    setPIcon('');
     setPresetModal(true);
   };
 
@@ -220,7 +227,8 @@ export function SettingsPage({ state, onUpdate, onReplaceState, storageStatus = 
       name: pName.trim(),
       amount: amt,
       category: pCat || 'Di Luar Rencana',
-      budgetEntryId: pBudgetEntry || ''
+      budgetEntryId: pBudgetEntry || '',
+      icon: pIcon || ''
     };
     if (editingPresetId) {
       onUpdate((prev) => ({
@@ -473,7 +481,7 @@ export function SettingsPage({ state, onUpdate, onReplaceState, storageStatus = 
                   <div class="list">
                     {(state.recurring || []).map((r) => (
                       <div key={r.id} class="list-item">
-                        <BrandIcon name={r.name} category={r.category} size={28} />
+                        <BrandIcon name={r.name} category={r.category} icon={r.icon} size={28} />
                         <div class="item-body" style="cursor:pointer" onClick={() => openEditRec(r)}>
                           <div class="item-title">{r.name}</div>
                           <div class="item-sub">
@@ -508,7 +516,7 @@ export function SettingsPage({ state, onUpdate, onReplaceState, storageStatus = 
                   <div class="list">
                     {(state.presets || []).map((p) => (
                       <div key={p.id} class="list-item">
-                        <BrandIcon name={p.name} category={p.category} size={28} />
+                        <BrandIcon name={p.name} category={p.category} icon={p.icon} size={28} />
                         <div class="item-body" style="cursor:pointer" onClick={() => openEditPreset(p)}>
                           <div class="item-title">{p.name}</div>
                           <div class="item-sub">
@@ -744,6 +752,7 @@ export function SettingsPage({ state, onUpdate, onReplaceState, storageStatus = 
               <input class="input" value={rEnd} onInput={(e) => setREnd(e.target.value)} placeholder="Kosong = terus" />
             </div>
           </div>
+          <IconPicker value={rIcon} onChange={setRIcon} name={rName} category={rCat} />
           <button type="submit" class="btn primary full">Simpan Pos Rutin</button>
         </form>
       </Modal>
@@ -775,6 +784,7 @@ export function SettingsPage({ state, onUpdate, onReplaceState, storageStatus = 
               ))}
             </select>
           </div>
+          <IconPicker value={pIcon} onChange={setPIcon} name={pName} category={pCat} />
           <button type="submit" class="btn primary full">Simpan Preset</button>
         </form>
       </Modal>

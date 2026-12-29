@@ -135,7 +135,7 @@ export function App() {
             Atur gaji, kantong bayar, cicilan utang, dan target tabungan langsung dari HP. 100% lokal dan privat di perangkatmu.
           </div>
         </div>
-        <div class="card list">
+        <div class="card btn-stack">
           <button
             type="button"
             class="btn primary full"
@@ -145,7 +145,7 @@ export function App() {
           </button>
           <button
             type="button"
-            class="btn green full"
+            class="btn full"
             onClick={() => replaceState(createDemoState())}
           >
             Coba Data Contoh (Demo)

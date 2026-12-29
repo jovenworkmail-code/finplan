@@ -105,6 +105,7 @@ export function buildMonthEntries(state, ym) {
       amount: effectiveAmount,
       paid: Boolean(st.paid),
       dueDay: debt.dueDay || 1,
+      icon: debt.icon || '',
       note: debt.note || `${debt.provider || 'Cicilan'}`
     });
   }
@@ -126,6 +127,7 @@ export function buildMonthEntries(state, ym) {
       amount: effectiveAmount,
       paid: Boolean(st.paid),
       dueDay: rec.dueDay || 10,
+      icon: rec.icon || '',
       note: rec.note || ''
     });
   }
@@ -146,6 +148,7 @@ export function buildMonthEntries(state, ym) {
       amount: effectiveAmount,
       paid: Boolean(st.paid),
       dueDay: custom.dueDay || 15,
+      icon: custom.icon || '',
       note: custom.note || ''
     });
   }

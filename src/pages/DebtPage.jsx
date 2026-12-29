@@ -2,7 +2,7 @@ import { useState } from 'preact/hooks';
 import { computeDebtDashboard, computeLimitRestored, simulateNewLoan } from '../engine/debt.js';
 import { formatIDR, formatPercent, monthLabel, addMonths } from '../engine/format.js';
 import { Icon } from '../components/Icons.jsx';
-import { BrandIcon } from '../components/BrandIcon.jsx';
+import { BrandIcon, IconPicker } from '../components/BrandIcon.jsx';
 import { Modal } from '../components/Modal.jsx';
 import { ReminderModal } from '../components/ReminderModal.jsx';
 
@@ -45,6 +45,7 @@ export function DebtPage({ state, onUpdate, notify }) {
   const [dTenor, setDTenor] = useState('3');
   const [dStart, setDStart] = useState(ym);
   const [dDue, setDDue] = useState('1');
+  const [dIcon, setDIcon] = useState('');
 
   const openNewDebt = () => {
     setEditingDebtId(null);
@@ -55,6 +56,7 @@ export function DebtPage({ state, onUpdate, notify }) {
     setDTenor('3');
     setDStart(ym);
     setDDue('1');
+    setDIcon('');
     setAddModal(true);
   };
 
@@ -67,6 +69,7 @@ export function DebtPage({ state, onUpdate, notify }) {
     setDTenor(String(d.tenor || 1));
     setDStart(d.startMonth || ym);
     setDDue(String(d.dueDay || 1));
+    setDIcon(d.icon || '');
     setAddModal(true);
   };
 
@@ -82,7 +85,8 @@ export function DebtPage({ state, onUpdate, notify }) {
       monthlyInstallment: monthly,
       tenor,
       startMonth: dStart.trim() || ym,
-      dueDay: Math.max(1, Math.min(31, Number(dDue) || 1))
+      dueDay: Math.max(1, Math.min(31, Number(dDue) || 1)),
+      icon: dIcon || ''
     };
     if (editingDebtId) {
       onUpdate((prev) => ({
@@ -212,7 +216,7 @@ export function DebtPage({ state, onUpdate, notify }) {
           <div class="list">
             {dash.items.map((d) => (
               <div key={d.id} class="list-item">
-                <BrandIcon name={`${d.name} ${d.provider}`} category="Utang & Cicilan" size={30} />
+                <BrandIcon name={`${d.name} ${d.provider}`} category="Utang & Cicilan" icon={d.icon} size={30} />
                 <div class="item-body" style="cursor:pointer" onClick={() => openEditDebt(d)}>
                   <div class="item-title">{d.name}</div>
                   <div class="item-sub">
@@ -333,6 +337,7 @@ export function DebtPage({ state, onUpdate, notify }) {
             <label>Tanggal Jatuh Tempo</label>
             <input class="input" type="number" min="1" max="31" value={dDue} onInput={(e) => setDDue(e.target.value)} />
           </div>
+          <IconPicker value={dIcon} onChange={setDIcon} name={`${dName} ${dProv}`} category="Utang & Cicilan" />
           <button type="submit" class="btn primary full">Simpan Pinjaman</button>
         </form>
       </Modal>
