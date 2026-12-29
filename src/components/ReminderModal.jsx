@@ -56,7 +56,7 @@ export function ReminderModal({ open, state, onClose, notify }) {
       </button>
 
       <div class="muted" style="margin-bottom:12px">
-        Cara cepat import semua sekaligus: buka <strong>calendar.google.com</strong> di akun Google-mu -> Setelan -> Impor & Ekspor -> pilih file `.ics` ini. Atau tap <strong>+ Google</strong> di bawah untuk tambah per tanggal langsung dari HP.
+        Cara cepat import semua sekaligus: buka <strong>calendar.google.com</strong> di akun Google-mu → Setelan → Impor &amp; Ekspor → pilih file .ics ini. Atau tap <strong>+ Google</strong> di bawah untuk tambah per tanggal langsung dari HP.
       </div>
 
       {groups.length === 0 ? (
