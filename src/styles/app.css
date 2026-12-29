@@ -832,27 +832,27 @@ body {
   display: flex;
   flex-direction: column;
   gap: inherit;
-  animation: pageIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: fadeIn 0.2s ease backwards;
 }
 
-.page-view > * {
-  animation: cardIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+.page-view > :not(.modal-backdrop) {
+  animation: cardIn 0.26s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
-.page-view > *:nth-child(2) {
-  animation-delay: 30ms;
+.page-view > :not(.modal-backdrop):nth-child(2) {
+  animation-delay: 25ms;
 }
 
-.page-view > *:nth-child(3) {
-  animation-delay: 60ms;
+.page-view > :not(.modal-backdrop):nth-child(3) {
+  animation-delay: 50ms;
 }
 
-.page-view > *:nth-child(4) {
-  animation-delay: 90ms;
+.page-view > :not(.modal-backdrop):nth-child(4) {
+  animation-delay: 75ms;
 }
 
-.page-view > *:nth-child(5) {
-  animation-delay: 120ms;
+.page-view > :not(.modal-backdrop):nth-child(5) {
+  animation-delay: 100ms;
 }
 
 .btn,
@@ -919,11 +919,11 @@ body {
 }
 
 .modal-backdrop {
-  animation: fadeIn 0.18s ease both;
+  animation: fadeIn 0.18s ease backwards;
 }
 
 .modal-sheet {
-  animation: sheetUp 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: sheetUp 0.26s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 .modal-handle {
@@ -936,17 +936,6 @@ body {
 
 .toast {
   animation: toastIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-@keyframes pageIn {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
 }
 
 @keyframes cardIn {
