@@ -28,6 +28,7 @@ export function computePockets(state, ym) {
     bills: summary.debtTotal + summary.rutinTotal,
     sinking: sinkingAmount,
     living: summary.hidupTotal,
+    emergency: summary.emergencyTotal,
     discretionary: summary.discretionaryAllowance,
     savings: netSavingsPocket
   };

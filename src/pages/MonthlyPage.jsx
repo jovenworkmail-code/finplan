@@ -9,12 +9,13 @@ import { ReportModal } from '../components/ReportModal.jsx';
 import { BarChart } from '../components/BarChart.jsx';
 import { useDragTick } from '../components/useDragTick.js';
 
-const BASE_CATEGORIES = ['Utang & Cicilan', 'Rutin Wajib', 'Biaya Hidup'];
+const BASE_CATEGORIES = ['Utang & Cicilan', 'Rutin Wajib', 'Biaya Hidup', 'Dana Darurat'];
 
 const CATEGORY_META = {
   'Utang & Cicilan': { label: 'Utang & Cicilan', color: 'var(--red)' },
   'Rutin Wajib': { label: 'Rutin Wajib (Primer)', color: 'var(--amber)' },
-  'Biaya Hidup': { label: 'Biaya Hidup', color: 'var(--green)' }
+  'Biaya Hidup': { label: 'Biaya Hidup', color: 'var(--green)' },
+  'Dana Darurat': { label: 'Dana Darurat', color: '#fb7185' }
 };
 
 function getCategoryMeta(cat) {

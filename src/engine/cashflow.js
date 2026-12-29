@@ -227,6 +227,7 @@ export function computeMonthSummary(state, ym, carryoverIn = 0, incomingAdvanceO
   let debtTotal = 0;
   let rutinTotal = 0;
   let hidupTotal = 0;
+  let emergencyTotal = 0;
   let otherPlannedTotal = 0;
   let paidBillsTotal = 0;
   let unpaidBillsTotal = 0;
@@ -260,6 +261,7 @@ export function computeMonthSummary(state, ym, carryoverIn = 0, incomingAdvanceO
     if (exp.category === 'Utang & Cicilan') debtTotal += exp.amount;
     else if (exp.category === 'Rutin Wajib') rutinTotal += exp.amount;
     else if (exp.category === 'Biaya Hidup') hidupTotal += exp.amount;
+    else if (exp.category === 'Dana Darurat') emergencyTotal += exp.amount;
     else otherPlannedTotal += exp.amount;
 
     paidBillsTotal += cashSpentForItem;
@@ -279,7 +281,7 @@ export function computeMonthSummary(state, ym, carryoverIn = 0, incomingAdvanceO
     };
   });
 
-  const plannedExpense = debtTotal + rutinTotal + hidupTotal + otherPlannedTotal;
+  const plannedExpense = debtTotal + rutinTotal + hidupTotal + emergencyTotal + otherPlannedTotal;
   const dailyTransactionsTotal = transactions.reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0);
   const totalExpense = plannedExpense + unplannedTotal + budgetOverflowTotal;
   const currentCashBalance = totalReceivedIncome - paidBillsTotal - unplannedTotal;
@@ -338,6 +340,7 @@ export function computeMonthSummary(state, ym, carryoverIn = 0, incomingAdvanceO
     debtTotal,
     rutinTotal,
     hidupTotal,
+    emergencyTotal,
     otherPlannedTotal,
     plannedExpense,
     dailyTransactionsTotal,

@@ -198,6 +198,15 @@ describe('Pockets & Investment Projections', () => {
     const pkAfter = computePockets(state, '2027-06');
     expect(pkAfter.totalReceivedIncome).toBe(6100000);
     expect(pkAfter.mainPocketRemaining).toBe(6100000);
+
+    const daruratItem = state.recurring.find((r) => r.id === 'darurat');
+    daruratItem.category = 'Dana Darurat';
+    const pkEmg = computePockets(state, '2027-06');
+    const emgPocket = pkEmg.pockets.find((p) => p.role === 'emergency');
+    const livingPocket = pkEmg.pockets.find((p) => p.role === 'living');
+    expect(emgPocket.amount).toBe(200000);
+    expect(livingPocket.amount).toBe(pkBefore.pockets.find((p) => p.role === 'living').amount - 200000);
+    expect(pkEmg.unallocated).toBe(0);
   });
 
   it('matches mutual fund compounding with final month as cash', () => {

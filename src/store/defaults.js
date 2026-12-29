@@ -50,6 +50,7 @@ export function createEmptyState(activeMonth = '2027-01') {
       { id: 'pkt-bills', name: 'Tagihan & Cicilan', type: 'Kantong Bayar', role: 'bills', color: '#ef4444', note: 'Utang, cicilan, dan tagihan rutin wajib' },
       { id: 'pkt-sinking', name: 'Sinking Fund Berkala', type: 'Kantong Nabung', role: 'sinking', color: '#f59e0b', note: 'Sisihan rutin untuk biaya 3 bulanan / tahunan' },
       { id: 'pkt-living', name: 'Hidup Harian', type: 'Kantong Bayar', role: 'living', color: '#3b82f6', note: 'Sambungkan ke e-wallet / QRIS harian' },
+      { id: 'pkt-emergency', name: 'Dana Darurat', type: 'Kantong Nabung', role: 'emergency', color: '#f43f5e', note: 'Cadangan darurat murni terpisah dari jajan' },
       { id: 'pkt-free', name: 'Uang Bebas Pakai', type: 'Kantong Bayar', role: 'discretionary', color: '#a855f7', note: 'Self-reward dan jajan bebas' },
       { id: 'pkt-save', name: 'Tabungan & Investasi', type: 'Kantong Terkunci / Reksa Dana', role: 'savings', color: '#10b981', note: 'Pindahkan langsung di hari gajian' }
     ],

@@ -53,6 +53,7 @@ export function SettingsPage({ state, onUpdate, onReplaceState, storageStatus = 
     'Utang & Cicilan',
     'Rutin Wajib',
     'Biaya Hidup',
+    'Dana Darurat',
     ...(state.categories || [])
   ]));
 
