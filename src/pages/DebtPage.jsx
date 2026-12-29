@@ -35,6 +35,7 @@ export function DebtPage({ state, onUpdate, notify }) {
   });
 
   const [addModal, setAddModal] = useState(false);
+  const [editingDebtId, setEditingDebtId] = useState(null);
   const [dName, setDName] = useState('');
   const [dProv, setDProv] = useState('GoPay Pinjam');
   const [dPrincipal, setDPrincipal] = useState('');
@@ -43,33 +44,70 @@ export function DebtPage({ state, onUpdate, notify }) {
   const [dStart, setDStart] = useState(ym);
   const [dDue, setDDue] = useState('1');
 
+  const openNewDebt = () => {
+    setEditingDebtId(null);
+    setDName('');
+    setDProv('GoPay Pinjam');
+    setDPrincipal('');
+    setDMonthly('');
+    setDTenor('3');
+    setDStart(ym);
+    setDDue('1');
+    setAddModal(true);
+  };
+
+  const openEditDebt = (d) => {
+    setEditingDebtId(d.id);
+    setDName(d.name || '');
+    setDProv(d.provider || 'Lainnya');
+    setDPrincipal(String(d.principal || 0));
+    setDMonthly(String(d.monthlyInstallment || 0));
+    setDTenor(String(d.tenor || 1));
+    setDStart(d.startMonth || ym);
+    setDDue(String(d.dueDay || 1));
+    setAddModal(true);
+  };
+
   const saveDebt = (e) => {
     e.preventDefault();
     const monthly = Number(dMonthly) || 0;
     const tenor = Math.max(1, Number(dTenor) || 1);
     if (!dName.trim() || monthly <= 0) return;
-    onUpdate((prev) => ({
-      ...prev,
-      debts: [
-        ...(prev.debts || []),
-        {
-          id: `debt-${Date.now()}`,
-          name: dName.trim(),
-          provider: dProv.trim() || 'Lainnya',
-          principal: Number(dPrincipal) || monthly * tenor,
-          monthlyInstallment: monthly,
-          tenor,
-          startMonth: dStart || ym,
-          dueDay: Number(dDue) || 1,
-          paidCount: 0
-        }
-      ]
-    }));
+    const payload = {
+      name: dName.trim(),
+      provider: dProv.trim() || 'Lainnya',
+      principal: Number(dPrincipal) || 0,
+      monthlyInstallment: monthly,
+      tenor,
+      startMonth: dStart.trim() || ym,
+      dueDay: Math.max(1, Math.min(31, Number(dDue) || 1))
+    };
+    if (editingDebtId) {
+      onUpdate((prev) => ({
+        ...prev,
+        debts: (prev.debts || []).map((item) => (item.id === editingDebtId ? { ...item, ...payload } : item))
+      }));
+      notify('Pinjaman diperbarui');
+    } else {
+      onUpdate((prev) => ({
+        ...prev,
+        debts: [
+          ...(prev.debts || []),
+          {
+            id: `debt-${Date.now()}`,
+            ...payload,
+            principal: payload.principal || monthly * tenor,
+            paidCount: 0
+          }
+        ]
+      }));
+      notify('Pinjaman ditambahkan');
+    }
+    setEditingDebtId(null);
     setDName('');
     setDPrincipal('');
     setDMonthly('');
     setAddModal(false);
-    notify('Pinjaman ditambahkan');
   };
 
   const removeDebt = (id) => {
@@ -157,8 +195,11 @@ export function DebtPage({ state, onUpdate, notify }) {
 
       <div class="card">
         <div class="section-head">
-          <h3 class="section-title">Daftar Pinjaman</h3>
-          <button type="button" class="link-btn" onClick={() => setAddModal(true)}>+ Pinjaman</button>
+          <div>
+            <h3 class="section-title">Daftar Pinjaman</h3>
+            <div class="muted">Tap item untuk edit tenor, nominal, atau jatuh tempo</div>
+          </div>
+          <button type="button" class="link-btn" onClick={openNewDebt}>+ Pinjaman</button>
         </div>
         {dash.items.length === 0 ? (
           <div class="muted">Belum ada catatan pinjaman.</div>
@@ -167,13 +208,13 @@ export function DebtPage({ state, onUpdate, notify }) {
             {dash.items.map((d) => (
               <div key={d.id} class="list-item">
                 <BrandIcon name={`${d.name} ${d.provider}`} category="Utang & Cicilan" size={30} />
-                <div class="item-body">
+                <div class="item-body" style="cursor:pointer" onClick={() => openEditDebt(d)}>
                   <div class="item-title">{d.name}</div>
                   <div class="item-sub">
                     {d.provider} · {monthLabel(d.startMonth)} s/d {monthLabel(d.endMonth)} ({d.tenor} bln)
                   </div>
                   <div class="item-sub">
-                    Pokok/bln: {formatIDR(d.principalPerMonth, hidden)} · Sisa: {d.remainingInstallments}x
+                    Pokok/bln: {formatIDR(d.principalPerMonth, hidden)} · Sisa: {d.remainingInstallments}x · Tgl {d.dueDay || 1}
                   </div>
                 </div>
                 <div class="row">
@@ -253,7 +294,7 @@ export function DebtPage({ state, onUpdate, notify }) {
         )}
       </div>
 
-      <Modal open={addModal} title="Tambah Pinjaman / Cicilan" onClose={() => setAddModal(false)}>
+      <Modal open={addModal} title={editingDebtId ? 'Edit Pinjaman / Cicilan' : 'Tambah Pinjaman / Cicilan'} onClose={() => setAddModal(false)}>
         <form onSubmit={saveDebt}>
           <div class="field">
             <label>Nama Pinjaman</label>

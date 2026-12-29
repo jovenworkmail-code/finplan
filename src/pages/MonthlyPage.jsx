@@ -57,8 +57,152 @@ export function MonthlyPage({ state, onUpdate, notify }) {
   const [txNote, setTxNote] = useState('');
 
   const [editActual, setEditActual] = useState(null);
+  const [editScope, setEditScope] = useState('month');
   const [actualVal, setActualVal] = useState('');
+  const [editName, setEditName] = useState('');
+  const [editCat, setEditCat] = useState('Rutin Wajib');
+  const [editAmt, setEditAmt] = useState('');
+  const [editMode, setEditMode] = useState('fixed');
+  const [editDue, setEditDue] = useState('1');
+  const [editStart, setEditStart] = useState('');
+  const [editEnd, setEditEnd] = useState('');
+
+  const [editIncome, setEditIncome] = useState(null);
+  const [editIncName, setEditIncName] = useState('');
+  const [editIncAmt, setEditIncAmt] = useState('');
   const [reportOpen, setReportOpen] = useState(false);
+
+  const openExpenseEditor = (exp) => {
+    setEditActual(exp);
+    setEditScope(exp.source === 'custom' ? 'rule' : 'month');
+    setActualVal(exp.actualAmount !== null ? String(exp.actualAmount) : String(exp.plannedAmount));
+    if (exp.source === 'recurring') {
+      const rec = (state.recurring || []).find((r) => r.id === exp.refId);
+      setEditName(rec?.name || exp.name);
+      setEditCat(rec?.category || exp.category || 'Rutin Wajib');
+      setEditMode(rec?.mode || 'fixed');
+      setEditAmt(String(rec?.mode === 'per_day' ? (rec?.dailyAmount || 0) : (rec?.amount || exp.plannedAmount)));
+      setEditDue(String(rec?.dueDay || exp.dueDay || 10));
+      setEditStart(rec?.startMonth || '');
+      setEditEnd(rec?.endMonth || '');
+    } else if (exp.source === 'custom') {
+      setEditName(exp.name);
+      setEditCat(exp.category || 'Biaya Hidup');
+      setEditMode('fixed');
+      setEditAmt(String(exp.plannedAmount));
+      setEditDue(String(exp.dueDay || 15));
+      setEditStart('');
+      setEditEnd('');
+    }
+  };
+
+  const saveRuleEdit = (e) => {
+    e.preventDefault();
+    if (!editActual || !editName.trim()) return;
+    const num = Math.max(0, Number(editAmt) || 0);
+    if (editActual.source === 'recurring') {
+      onUpdate((prev) => ({
+        ...prev,
+        recurring: (prev.recurring || []).map((r) => {
+          if (r.id !== editActual.refId) return r;
+          const next = {
+            ...r,
+            name: editName.trim(),
+            category: editCat,
+            dueDay: Math.max(1, Math.min(31, Number(editDue) || 10)),
+            startMonth: editStart.trim() || r.startMonth,
+            endMonth: editEnd.trim() || ''
+          };
+          if (r.mode === 'per_day') {
+            next.dailyAmount = num;
+          } else {
+            next.amount = num;
+          }
+          return next;
+        })
+      }));
+      notify('Aturan pos rutin diperbarui');
+    } else if (editActual.source === 'custom') {
+      onUpdate((prev) => {
+        const m = prev.months[ym];
+        if (!m) return prev;
+        return {
+          ...prev,
+          months: {
+            ...prev.months,
+            [ym]: {
+              ...m,
+              customItems: (m.customItems || []).map((c) =>
+                c.id === editActual.refId
+                  ? { ...c, name: editName.trim(), category: editCat, amount: num, dueDay: Math.max(1, Math.min(31, Number(editDue) || 15)) }
+                  : c
+              )
+            }
+          }
+        };
+      });
+      notify('Pos pengeluaran diperbarui');
+    }
+    setEditActual(null);
+  };
+
+  const deleteRecurringRule = () => {
+    if (!editActual || editActual.source !== 'recurring') return;
+    if (!confirm(`Hapus aturan rutin "${editActual.name}" untuk semua bulan?`)) return;
+    onUpdate((prev) => ({
+      ...prev,
+      recurring: (prev.recurring || []).filter((r) => r.id !== editActual.refId)
+    }));
+    setEditActual(null);
+    notify('Pos rutin dihapus');
+  };
+
+  const openIncomeEditor = (inc) => {
+    setEditIncome(inc);
+    setEditIncName(inc.name);
+    setEditIncAmt(String(inc.amount));
+  };
+
+  const saveIncomeEdit = (e) => {
+    e.preventDefault();
+    if (!editIncome) return;
+    const amt = Math.max(0, Number(editIncAmt) || 0);
+    if (editIncome.source === 'salary') {
+      onUpdate((prev) => {
+        const overrides = { ...(prev.settings.salaryOverrides || {}) };
+        if (editIncAmt === '') {
+          delete overrides[ym];
+        } else {
+          overrides[ym] = amt;
+        }
+        return {
+          ...prev,
+          settings: { ...prev.settings, salaryOverrides: overrides }
+        };
+      });
+      notify(`Gaji ${monthLabel(ym)} diperbarui`);
+    } else if (editIncome.source === 'extra') {
+      if (!editIncName.trim()) return;
+      onUpdate((prev) => {
+        const m = prev.months[ym];
+        if (!m) return prev;
+        return {
+          ...prev,
+          months: {
+            ...prev.months,
+            [ym]: {
+              ...m,
+              extraIncomes: (m.extraIncomes || []).map((x) =>
+                x.id === editIncome.id ? { ...x, name: editIncName.trim(), amount: amt } : x
+              )
+            }
+          }
+        };
+      });
+      notify('Pemasukan tambahan diperbarui');
+    }
+    setEditIncome(null);
+  };
 
   const summary = computeMonthSummary(state, ym);
   const { year } = parseYm(ym);
@@ -377,8 +521,7 @@ export function MonthlyPage({ state, onUpdate, notify }) {
             aria-label={`Ubah nominal ${exp.name}`}
             onClick={(e) => {
               e.stopPropagation();
-              setEditActual(exp);
-              setActualVal(exp.actualAmount !== null ? String(exp.actualAmount) : String(exp.plannedAmount));
+              openExpenseEditor(exp);
             }}
           >
             <Icon name="edit" size={13} />
@@ -437,10 +580,7 @@ export function MonthlyPage({ state, onUpdate, notify }) {
         <div
           class="item-body"
           style="cursor:pointer"
-          onClick={() => {
-            setEditActual(exp);
-            setActualVal(exp.actualAmount !== null ? String(exp.actualAmount) : String(exp.plannedAmount));
-          }}
+          onClick={() => openExpenseEditor(exp)}
         >
           <div class="item-title">{exp.name}</div>
           <div class="item-sub" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
@@ -546,7 +686,7 @@ export function MonthlyPage({ state, onUpdate, notify }) {
                   >
                     {inc.received && <Icon name="check" size={14} />}
                   </button>
-                  <div class="item-body">
+                  <div class="item-body" style="cursor:pointer" onClick={() => openIncomeEditor(inc)}>
                     <div class="item-title">{inc.name}</div>
                     <div class="item-sub">
                       {inc.received ? 'Sudah diterima' : 'Belum masuk'} · {inc.note || 'Pemasukan tambahan'}
@@ -902,26 +1042,123 @@ export function MonthlyPage({ state, onUpdate, notify }) {
         </form>
       </Modal>
 
-      <Modal open={Boolean(editActual)} title="Ubah Realisasi Bulan Ini" onClose={() => setEditActual(null)}>
+      <Modal open={Boolean(editActual)} title={editActual?.source === 'custom' ? 'Edit Pos Pengeluaran' : 'Edit Pengeluaran'} onClose={() => setEditActual(null)}>
         {editActual && (
-          <form onSubmit={saveActualAmount}>
-            <div class="muted" style="margin-bottom:10px">
-              {editActual.name} · Rencana awal: {formatIDR(editActual.plannedAmount, hidden)}
-            </div>
+          <>
+            {editActual.source === 'recurring' && (
+              <div class="seg-control" style="margin-bottom:14px">
+                <button
+                  type="button"
+                  class={`seg-btn ${editScope === 'month' ? 'active' : ''}`}
+                  onClick={() => setEditScope('month')}
+                >
+                  Bulan ini saja
+                </button>
+                <button
+                  type="button"
+                  class={`seg-btn ${editScope === 'rule' ? 'active' : ''}`}
+                  onClick={() => setEditScope('rule')}
+                >
+                  Aturan rutin
+                </button>
+              </div>
+            )}
+
+            {editScope === 'month' && editActual.source !== 'custom' ? (
+              <form onSubmit={saveActualAmount}>
+                <div class="muted" style="margin-bottom:10px">
+                  {editActual.name} · Rencana awal: {formatIDR(editActual.plannedAmount, hidden)}
+                </div>
+                <div class="field">
+                  <label>Nominal Aktual Bulan {monthLabel(ym)} (Rp)</label>
+                  <input class="input" type="number" inputMode="numeric" value={actualVal} onInput={(e) => setActualVal(e.target.value)} />
+                </div>
+                {editActual.source === 'debt' && (
+                  <div class="muted" style="margin-bottom:10px">
+                    Untuk mengubah tenor atau cicilan permanen, edit dari tab Utang.
+                  </div>
+                )}
+                <div class="row">
+                  <button type="button" class="btn full" onClick={() => setActualVal('')}>
+                    Reset Rencana
+                  </button>
+                  <button type="submit" class="btn primary full">Simpan</button>
+                </div>
+              </form>
+            ) : (
+              <form onSubmit={saveRuleEdit}>
+                <div class="field">
+                  <label>Nama Pos</label>
+                  <input class="input" value={editName} onInput={(e) => setEditName(e.target.value)} required />
+                </div>
+                <div class="grid-2">
+                  <div class="field">
+                    <label>{editMode === 'per_day' ? 'Tarif / Hari (Rp)' : 'Nominal (Rp)'}</label>
+                    <input class="input" type="number" inputMode="numeric" value={editAmt} onInput={(e) => setEditAmt(e.target.value)} required />
+                  </div>
+                  <div class="field">
+                    <label>Tgl Jatuh Tempo</label>
+                    <input class="input" type="number" min="1" max="31" value={editDue} onInput={(e) => setEditDue(e.target.value)} />
+                  </div>
+                </div>
+                <div class="field">
+                  <label>Kategori</label>
+                  <select class="select" value={editCat} onChange={(e) => setEditCat(e.target.value)}>
+                    {allCategories.map((c) => (
+                      <option key={c} value={c}>{c}</option>
+                    ))}
+                  </select>
+                </div>
+                {editActual.source === 'recurring' && (
+                  <div class="grid-2">
+                    <div class="field">
+                      <label>Mulai (YYYY-MM)</label>
+                      <input class="input" value={editStart} onInput={(e) => setEditStart(e.target.value)} placeholder="2027-01" />
+                    </div>
+                    <div class="field">
+                      <label>Berakhir (opsional)</label>
+                      <input class="input" value={editEnd} onInput={(e) => setEditEnd(e.target.value)} placeholder="Kosong = terus" />
+                    </div>
+                  </div>
+                )}
+                <div class="row">
+                  {editActual.source === 'recurring' && (
+                    <button type="button" class="btn danger full" onClick={deleteRecurringRule}>
+                      Hapus Rutin
+                    </button>
+                  )}
+                  <button type="submit" class="btn primary full">Simpan Perubahan</button>
+                </div>
+              </form>
+            )}
+          </>
+        )}
+      </Modal>
+
+      <Modal open={Boolean(editIncome)} title={editIncome?.source === 'salary' ? `Override Gaji (${monthLabel(ym)})` : 'Edit Pemasukan Tambahan'} onClose={() => setEditIncome(null)}>
+        {editIncome && (
+          <form onSubmit={saveIncomeEdit}>
+            {editIncome.source === 'extra' && (
+              <div class="field">
+                <label>Sumber Pemasukan</label>
+                <input class="input" value={editIncName} onInput={(e) => setEditIncName(e.target.value)} required />
+              </div>
+            )}
             <div class="field">
-              <label>Nominal Aktual (Rp)</label>
-              <input class="input" type="number" inputMode="numeric" value={actualVal} onInput={(e) => setActualVal(e.target.value)} />
+              <label>Nominal (Rp)</label>
+              <input class="input" type="number" inputMode="numeric" value={editIncAmt} onInput={(e) => setEditIncAmt(e.target.value)} required={editIncome.source === 'extra'} />
             </div>
+            {editIncome.source === 'salary' && (
+              <div class="muted" style="margin-bottom:10px">
+                Hanya berlaku untuk bulan {monthLabel(ym)}. Kosongkan lalu Simpan untuk kembali ke gaji standar.
+              </div>
+            )}
             <div class="row">
-              <button
-                type="button"
-                class="btn full"
-                onClick={() => {
-                  setActualVal('');
-                }}
-              >
-                Reset ke Rencana
-              </button>
+              {editIncome.source === 'salary' && (
+                <button type="button" class="btn full" onClick={() => setEditIncAmt('')}>
+                  Reset Standar
+                </button>
+              )}
               <button type="submit" class="btn primary full">Simpan</button>
             </div>
           </form>

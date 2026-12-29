@@ -18,10 +18,12 @@ export function TargetPage({ state, onUpdate, notify }) {
   const trip = computeTripBudget(state.tripBudget, sim.selected.finalBalance);
 
   const [budgetModal, setBudgetModal] = useState(false);
+  const [editingBudgetId, setEditingBudgetId] = useState(null);
   const [bCat, setBCat] = useState('Transportasi Utama');
   const [bName, setBName] = useState('');
   const [bQty, setBQty] = useState('1');
   const [bUnit, setBUnit] = useState('');
+  const [bRealized, setBRealized] = useState('0');
 
   const [ticketModal, setTicketModal] = useState(false);
   const [tDepart, setTDepart] = useState('2027-12-26');
@@ -49,31 +51,65 @@ export function TargetPage({ state, onUpdate, notify }) {
     }));
   };
 
+  const openNewBudgetItem = () => {
+    setEditingBudgetId(null);
+    setBCat('Transportasi Utama');
+    setBName('');
+    setBQty('1');
+    setBUnit('');
+    setBRealized('0');
+    setBudgetModal(true);
+  };
+
+  const openEditBudgetItem = (item) => {
+    setEditingBudgetId(item.id);
+    setBCat(item.category || 'Transportasi Utama');
+    setBName(item.name || '');
+    setBQty(String(item.qty || 1));
+    setBUnit(String(item.unitIdr || 0));
+    setBRealized(String(item.realizedIdr || 0));
+    setBudgetModal(true);
+  };
+
   const addBudgetItem = (e) => {
     e.preventDefault();
     const unit = Number(bUnit) || 0;
     const qty = Math.max(1, Number(bQty) || 1);
+    const realized = Math.max(0, Number(bRealized) || 0);
     if (!bName.trim() || unit < 0) return;
-    updateTrip({
-      items: [
-        ...(state.tripBudget.items || []),
-        {
-          id: `tb-${Date.now()}`,
-          category: bCat,
-          name: bName.trim(),
-          qty,
-          unitIdr: unit,
-          realizedIdr: 0,
-          status: 'Belum',
-          note: ''
-        }
-      ]
-    });
+    if (editingBudgetId) {
+      updateTrip({
+        items: (state.tripBudget.items || []).map((item) =>
+          item.id === editingBudgetId
+            ? { ...item, category: bCat, name: bName.trim(), qty, unitIdr: unit, realizedIdr: realized }
+            : item
+        )
+      });
+      notify('Item budget diperbarui');
+    } else {
+      updateTrip({
+        items: [
+          ...(state.tripBudget.items || []),
+          {
+            id: `tb-${Date.now()}`,
+            category: bCat,
+            name: bName.trim(),
+            qty,
+            unitIdr: unit,
+            realizedIdr: realized,
+            status: realized >= qty * unit && unit > 0 ? 'Lunas' : (realized > 0 ? 'DP / Sebagian' : 'Belum'),
+            note: ''
+          }
+        ]
+      });
+      notify('Item budget ditambahkan');
+    }
+    setEditingBudgetId(null);
     setBName('');
     setBQty('1');
     setBUnit('');
+    setBRealized('0');
     setBudgetModal(false);
-    notify('Item budget ditambahkan');
   };
 
   const cycleBudgetStatus = (itemId) => {
@@ -440,13 +476,16 @@ export function TargetPage({ state, onUpdate, notify }) {
 
           <div class="card">
             <div class="section-head">
-              <h3 class="section-title">Pos Pengeluaran ({trip.items.length})</h3>
-              <button type="button" class="link-btn" onClick={() => setBudgetModal(true)}>+ Item</button>
+              <div>
+                <h3 class="section-title">Pos Pengeluaran ({trip.items.length})</h3>
+                <div class="muted">Tap item untuk edit · tap badge untuk ubah status</div>
+              </div>
+              <button type="button" class="link-btn" onClick={openNewBudgetItem}>+ Item</button>
             </div>
             <div class="list">
               {trip.items.map((item) => (
                 <div key={item.id} class={`list-item ${item.status === 'Lunas' ? 'paid' : ''}`}>
-                  <div class="item-body">
+                  <div class="item-body" style="cursor:pointer" onClick={() => openEditBudgetItem(item)}>
                     <div class="item-title">{item.name}</div>
                     <div class="item-sub">
                       {item.category} · {item.qty}x {formatIDR(item.unitIdr, hidden)} ({formatForeign(item.totalForeign, trip.currencySymbol, hidden)})
@@ -508,7 +547,7 @@ export function TargetPage({ state, onUpdate, notify }) {
         </div>
       )}
 
-      <Modal open={budgetModal} title="Tambah Item Budget Trip" onClose={() => setBudgetModal(false)}>
+      <Modal open={budgetModal} title={editingBudgetId ? 'Edit Item Budget Trip' : 'Tambah Item Budget Trip'} onClose={() => setBudgetModal(false)}>
         <form onSubmit={addBudgetItem}>
           <div class="field">
             <label>Kategori</label>
@@ -536,6 +575,10 @@ export function TargetPage({ state, onUpdate, notify }) {
               <label>Harga Satuan (Rp)</label>
               <input class="input" type="number" inputMode="numeric" value={bUnit} onInput={(e) => setBUnit(e.target.value)} required />
             </div>
+          </div>
+          <div class="field">
+            <label>Sudah Dibayar / Realisasi (Rp)</label>
+            <input class="input" type="number" inputMode="numeric" value={bRealized} onInput={(e) => setBRealized(e.target.value)} />
           </div>
           <button type="submit" class="btn primary full">Simpan Item</button>
         </form>

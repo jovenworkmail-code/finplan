@@ -1322,6 +1322,56 @@ body {
   flex-shrink: 0;
 }
 
+.settings-menu-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 2px;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+  cursor: pointer;
+  text-align: left;
+  transition: opacity 0.14s ease, transform 0.14s ease;
+}
+
+.settings-menu-row:last-child {
+  border-bottom: none;
+  padding-bottom: 4px;
+}
+
+.settings-menu-row:active {
+  opacity: 0.72;
+  transform: scale(0.99);
+}
+
+.settings-menu-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: var(--surface-2);
+  color: var(--primary);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.settings-back-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 2px;
+}
+
+.settings-back-title {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--text);
+}
+
 .page-view {
   display: flex;
   flex-direction: column;
