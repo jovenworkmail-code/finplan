@@ -3,6 +3,7 @@ export function Modal({ open, title, onClose, children }) {
   return (
     <div class="modal-backdrop" onClick={onClose}>
       <div class="modal-sheet" onClick={(e) => e.stopPropagation()}>
+        <div class="modal-handle" />
         <div class="section-head">
           <h3 class="section-title">{title}</h3>
           <button type="button" class="btn sm" onClick={onClose}>Tutup</button>

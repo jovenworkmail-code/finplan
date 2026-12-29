@@ -827,3 +827,209 @@ body {
     gap: 16px;
   }
 }
+
+.page-view {
+  display: flex;
+  flex-direction: column;
+  gap: inherit;
+  animation: pageIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.page-view > * {
+  animation: cardIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.page-view > *:nth-child(2) {
+  animation-delay: 30ms;
+}
+
+.page-view > *:nth-child(3) {
+  animation-delay: 60ms;
+}
+
+.page-view > *:nth-child(4) {
+  animation-delay: 90ms;
+}
+
+.page-view > *:nth-child(5) {
+  animation-delay: 120ms;
+}
+
+.btn,
+.icon-btn,
+.preset-btn,
+.seg-btn,
+.stat-card,
+.pin-key,
+.nav-item,
+.pill {
+  transition:
+    transform 0.14s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease,
+    opacity 0.18s ease;
+}
+
+.btn:active,
+.icon-btn:active,
+.pin-key:active,
+.seg-btn:active {
+  transform: scale(0.95);
+}
+
+.stat-card:active,
+.nav-item:active {
+  transform: scale(0.97);
+}
+
+.nav-item.active svg {
+  animation: navPop 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.list-item {
+  transition: opacity 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.check-btn {
+  transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.15s ease;
+}
+
+.check-btn:active {
+  transform: scale(0.88);
+}
+
+.check-btn.checked {
+  animation: checkPop 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.progress-fill {
+  position: relative;
+  overflow: hidden;
+  transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.progress-fill::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+  transform: translateX(-100%);
+  animation: shimmer 2.4s ease-in-out infinite;
+}
+
+.modal-backdrop {
+  animation: fadeIn 0.18s ease both;
+}
+
+.modal-sheet {
+  animation: sheetUp 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.modal-handle {
+  width: 38px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--border);
+  margin: -4px auto 12px;
+}
+
+.toast {
+  animation: toastIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes pageIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes cardIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes checkPop {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.22);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes navPop {
+  0% {
+    transform: scale(0.88);
+  }
+  60% {
+    transform: scale(1.12);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes sheetUp {
+  from {
+    opacity: 0.7;
+    transform: translateY(36px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes toastIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -14px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+@keyframes shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

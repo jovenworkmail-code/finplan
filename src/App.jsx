@@ -188,14 +188,16 @@ export function App() {
           </div>
         )}
 
-        {tab === 'home' && <HomePage state={state} onUpdate={updateState} onNavigate={setTab} notify={notify} />}
-        {tab === 'monthly' && <MonthlyPage state={state} onUpdate={updateState} notify={notify} />}
-        {tab === 'pockets' && <PocketsPage state={state} onUpdate={updateState} notify={notify} />}
-        {tab === 'debt' && <DebtPage state={state} onUpdate={updateState} notify={notify} />}
-        {tab === 'target' && <TargetPage state={state} onUpdate={updateState} notify={notify} />}
-        {tab === 'settings' && (
-          <SettingsPage state={state} onUpdate={updateState} onReplaceState={replaceState} notify={notify} />
-        )}
+        <div key={tab} class="page-view">
+          {tab === 'home' && <HomePage state={state} onUpdate={updateState} onNavigate={setTab} notify={notify} />}
+          {tab === 'monthly' && <MonthlyPage state={state} onUpdate={updateState} notify={notify} />}
+          {tab === 'pockets' && <PocketsPage state={state} onUpdate={updateState} notify={notify} />}
+          {tab === 'debt' && <DebtPage state={state} onUpdate={updateState} notify={notify} />}
+          {tab === 'target' && <TargetPage state={state} onUpdate={updateState} notify={notify} />}
+          {tab === 'settings' && (
+            <SettingsPage state={state} onUpdate={updateState} onReplaceState={replaceState} notify={notify} />
+          )}
+        </div>
       </main>
 
       <nav class="bottom-nav">
