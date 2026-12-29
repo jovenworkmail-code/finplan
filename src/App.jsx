@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'preact/hooks';
 import { loadAppState, saveAppState, normalizeState, ensurePersistentStorage } from './store/db.js';
 import { createDemoState, createEmptyState } from './store/defaults.js';
-import { exportBackupJson } from './store/export.js';
+import { shareOrBackupJson } from './store/export.js';
 import { Icon } from './components/Icons.jsx';
 import { PinGate } from './components/PinGate.jsx';
 import { HelpModal } from './components/HelpModal.jsx';
@@ -27,6 +27,7 @@ export function App() {
   const [unlocked, setUnlocked] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [storageStatus, setStorageStatus] = useState('checking');
+  const [updateReady, setUpdateReady] = useState(false);
   const [toast, setToast] = useState(null);
   const toastTimerRef = useRef(null);
   const importRef = useRef(null);
@@ -84,6 +85,9 @@ export function App() {
       }
     });
     ensurePersistentStorage().then(setStorageStatus);
+    const onSwUpdate = () => setUpdateReady(true);
+    window.addEventListener('finplan-sw-update', onSwUpdate);
+    return () => window.removeEventListener('finplan-sw-update', onSwUpdate);
   }, []);
 
   useEffect(() => {
@@ -226,19 +230,39 @@ export function App() {
       </header>
 
       <main class="main-content" onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd}>
+        {updateReady && (
+          <div class="banner-warn" style="background:var(--primary-bg);color:var(--primary)">
+            <span>Versi baru FinPlan sudah siap.</span>
+            <button
+              type="button"
+              class="btn sm primary"
+              onClick={() => {
+                if (window.__finplanUpdateSW) {
+                  window.__finplanUpdateSW();
+                } else {
+                  window.location.reload();
+                }
+              }}
+            >
+              Muat Ulang
+            </button>
+          </div>
+        )}
+
         {backupOverdue && tab === 'home' && (
           <div class="banner-warn">
             <span>Belum backup 7 hari terakhir. Simpan cadangan ke perangkatmu.</span>
             <button
               type="button"
               class="btn sm"
-              onClick={() => {
-                exportBackupJson(state);
+              onClick={async () => {
+                const res = await shareOrBackupJson(state);
+                if (res === 'cancelled') return;
                 updateState((p) => ({
                   ...p,
                   settings: { ...p.settings, lastBackupAt: new Date().toISOString() }
                 }));
-                notify('Backup JSON tersimpan');
+                notify(res === 'shared' ? 'Backup JSON dibagikan' : 'Backup JSON tersimpan');
               }}
             >
               Backup

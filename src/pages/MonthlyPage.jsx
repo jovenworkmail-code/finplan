@@ -50,6 +50,9 @@ export function MonthlyPage({ state, onUpdate, notify }) {
   const [itemIcon, setItemIcon] = useState('');
 
   const [txModal, setTxModal] = useState(false);
+  const [editingTxId, setEditingTxId] = useState(null);
+  const [txFilterCat, setTxFilterCat] = useState('Semua');
+  const [txSearch, setTxSearch] = useState('');
   const [txName, setTxName] = useState('');
   const [txAmt, setTxAmt] = useState('');
   const [txCat, setTxCat] = useState((state.categories && state.categories[0]) || 'Di Luar Rencana');
@@ -423,39 +426,89 @@ export function MonthlyPage({ state, onUpdate, notify }) {
     }));
   };
 
+  const openNewTx = () => {
+    setEditingTxId(null);
+    setTxName('');
+    setTxAmt('');
+    setTxCat((state.categories && state.categories[0]) || 'Di Luar Rencana');
+    setTxNewCat('');
+    setTxDate(todayIso().startsWith(ym) ? todayIso() : `${ym}-01`);
+    setTxBudgetEntry('');
+    setTxNote('');
+    setTxModal(true);
+  };
+
+  const openEditTx = (tx) => {
+    setEditingTxId(tx.id);
+    setTxName(tx.name || '');
+    setTxAmt(String(tx.amount || 0));
+    setTxCat(tx.category || 'Di Luar Rencana');
+    setTxNewCat('');
+    setTxDate(tx.date || `${ym}-01`);
+    setTxBudgetEntry(tx.budgetEntryId || '');
+    setTxNote(tx.note || '');
+    setTxModal(true);
+  };
+
   const addUnplannedTx = (e) => {
     e.preventDefault();
     const amt = Number(txAmt) || 0;
     if (!txName.trim() || amt <= 0) return;
     const finalCat = (txCat === '__new__' ? txNewCat.trim() : txCat) || 'Di Luar Rencana';
     const finalDate = txDate && txDate.startsWith(ym) ? txDate : `${ym}-01`;
-    onUpdate((prev) => {
-      const prevCats = prev.categories || [];
-      const nextCats = prevCats.includes(finalCat) ? prevCats : [...prevCats, finalCat];
-      return {
-        ...prev,
-        categories: nextCats,
-        transactions: [
-          {
-            id: `tx-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-            date: finalDate,
-            name: txName.trim(),
-            amount: amt,
-            category: finalCat,
-            budgetEntryId: txBudgetEntry || '',
-            note: txNote.trim()
-          },
-          ...(prev.transactions || [])
-        ]
-      };
-    });
+    if (editingTxId) {
+      onUpdate((prev) => {
+        const prevCats = prev.categories || [];
+        const nextCats = prevCats.includes(finalCat) ? prevCats : [...prevCats, finalCat];
+        return {
+          ...prev,
+          categories: nextCats,
+          transactions: (prev.transactions || []).map((t) =>
+            t.id === editingTxId
+              ? {
+                  ...t,
+                  date: finalDate,
+                  name: txName.trim(),
+                  amount: amt,
+                  category: finalCat,
+                  budgetEntryId: txBudgetEntry || '',
+                  note: txNote.trim()
+                }
+              : t
+          )
+        };
+      });
+      notify('Catatan diperbarui');
+    } else {
+      onUpdate((prev) => {
+        const prevCats = prev.categories || [];
+        const nextCats = prevCats.includes(finalCat) ? prevCats : [...prevCats, finalCat];
+        return {
+          ...prev,
+          categories: nextCats,
+          transactions: [
+            {
+              id: `tx-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+              date: finalDate,
+              name: txName.trim(),
+              amount: amt,
+              category: finalCat,
+              budgetEntryId: txBudgetEntry || '',
+              note: txNote.trim()
+            },
+            ...(prev.transactions || [])
+          ]
+        };
+      });
+      notify(`Tercatat di kategori ${finalCat}`);
+    }
+    setEditingTxId(null);
     setTxName('');
     setTxAmt('');
     setTxNewCat('');
     setTxBudgetEntry('');
     setTxNote('');
     setTxModal(false);
-    notify(`Tercatat di kategori ${finalCat}`);
   };
 
   const copyCustomToNextMonth = () => {
@@ -487,6 +540,17 @@ export function MonthlyPage({ state, onUpdate, notify }) {
     : catFilter === 'Belum Lunas'
       ? summary.expenses.filter((e) => !e.paid)
       : summary.expenses.filter((e) => e.category === catFilter);
+
+  const txCategories = Array.from(new Set(['Semua', ...summary.transactions.map((t) => t.category || 'Di Luar Rencana')]));
+  const filteredTransactions = summary.transactions.filter((tx) => {
+    if (txFilterCat !== 'Semua' && (tx.category || 'Di Luar Rencana') !== txFilterCat) return false;
+    if (txSearch.trim()) {
+      const q = txSearch.trim().toLowerCase();
+      const hay = `${tx.name} ${tx.category || ''} ${tx.note || ''}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
 
   const groupedExpenses = (() => {
     const order = Array.from(new Set([...BASE_CATEGORIES, ...filteredExpenses.map((e) => e.category)]));
@@ -802,17 +866,10 @@ export function MonthlyPage({ state, onUpdate, notify }) {
               <div>
                 <h3 class="section-title">Catatan Harian ({summary.transactions.length})</h3>
                 <div class="muted">
-                  Di luar rencana: {formatIDR(summary.unplannedTotal, hidden)}
+                  Di luar rencana: {formatIDR(summary.unplannedTotal, hidden)} · tap catatan untuk edit
                 </div>
               </div>
-              <button
-                type="button"
-                class="link-btn"
-                onClick={() => {
-                  setTxDate(todayIso().startsWith(ym) ? todayIso() : `${ym}-01`);
-                  setTxModal(true);
-                }}
-              >
+              <button type="button" class="link-btn" onClick={openNewTx}>
                 + Catat
               </button>
             </div>
@@ -834,13 +891,39 @@ export function MonthlyPage({ state, onUpdate, notify }) {
                 })}
               </div>
             )}
+            {summary.transactions.length > 0 && txCategories.length > 2 && (
+              <div class="row pill-scroll" style="gap:4px;padding-bottom:4px;margin-bottom:8px">
+                {txCategories.map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    class={`filter-tab ${txFilterCat === cat ? 'active' : ''}`}
+                    onClick={() => setTxFilterCat(cat)}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
+            )}
+            {summary.transactions.length > 3 && (
+              <div style="margin-bottom:10px">
+                <input
+                  class="input"
+                  value={txSearch}
+                  onInput={(e) => setTxSearch(e.target.value)}
+                  placeholder="Cari catatan harian..."
+                />
+              </div>
+            )}
             {summary.transactions.length === 0 ? (
               <div class="muted">Belum ada pengeluaran tambahan bulan ini. Klik + Catat untuk input pengeluaran di luar rencana.</div>
+            ) : filteredTransactions.length === 0 ? (
+              <div class="muted">Tidak ada catatan yang cocok dengan filter ini.</div>
             ) : (
               <div class="list">
-                {summary.transactions.map((tx) => (
+                {filteredTransactions.map((tx) => (
                   <div key={tx.id} class="list-item">
-                    <div class="item-body">
+                    <div class="item-body" style="cursor:pointer" onClick={() => openEditTx(tx)}>
                       <div class="item-title">{tx.name}</div>
                       <div class="item-sub">
                         {tx.date} · {tx.category || 'Di Luar Rencana'}
@@ -984,7 +1067,7 @@ export function MonthlyPage({ state, onUpdate, notify }) {
         </form>
       </Modal>
 
-      <Modal open={txModal} title={`Catat Pengeluaran Lainnya (${monthLabel(ym)})`} onClose={() => setTxModal(false)}>
+      <Modal open={txModal} title={editingTxId ? 'Edit Catatan Pengeluaran' : `Catat Pengeluaran Lainnya (${monthLabel(ym)})`} onClose={() => setTxModal(false)}>
         <form onSubmit={addUnplannedTx}>
           <div class="field">
             <label>Keterangan Pengeluaran</label>

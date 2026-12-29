@@ -1,7 +1,7 @@
 import { useState, useRef } from 'preact/hooks';
 import { createDemoState, createEmptyState } from '../store/defaults.js';
 import { hashPin, normalizeState } from '../store/db.js';
-import { exportBackupJson, exportYearCsv, exportYearExcel } from '../store/export.js';
+import { shareOrBackupJson, exportYearCsv, exportYearExcel } from '../store/export.js';
 import { computeMonthSummary } from '../engine/cashflow.js';
 import { parseYm, formatIDR, formatCompactIDR } from '../engine/format.js';
 import { Icon } from '../components/Icons.jsx';
@@ -67,11 +67,12 @@ export function SettingsPage({ state, onUpdate, onReplaceState, storageStatus = 
     }));
   };
 
-  const handleBackup = () => {
+  const handleBackup = async () => {
+    const res = await shareOrBackupJson(state);
+    if (res === 'cancelled') return;
     const now = new Date().toISOString();
-    exportBackupJson(state);
     updateSettings({ lastBackupAt: now });
-    notify('Backup JSON berhasil diunduh');
+    notify(res === 'shared' ? 'Backup JSON dibagikan' : 'Backup JSON berhasil diunduh');
   };
 
   const handleImportFile = async (e) => {
@@ -639,7 +640,7 @@ export function SettingsPage({ state, onUpdate, onReplaceState, storageStatus = 
                   Data tersimpan lokal ({storageStatus === 'granted' ? 'penyimpanan permanen aktif' : 'mode standar'}). Backup terakhir: {state.settings.lastBackupAt ? state.settings.lastBackupAt.slice(0, 10) : 'Belum pernah'}.
                 </div>
                 <div class="grid-2" style="margin-bottom:8px">
-                  <button type="button" class="btn primary" onClick={handleBackup}>Backup JSON</button>
+                  <button type="button" class="btn primary" onClick={handleBackup}>Backup / Share</button>
                   <button type="button" class="btn" onClick={() => fileRef.current?.click()}>Import JSON</button>
                 </div>
                 <button type="button" class="btn full" style="margin-bottom:8px" onClick={() => setReportOpen(true)}>

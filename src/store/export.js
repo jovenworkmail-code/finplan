@@ -25,6 +25,38 @@ export function exportBackupJson(state) {
   triggerDownload(blob, `finplan-backup-${datePart}.json`);
 }
 
+export async function shareOrBackupJson(state) {
+  const stamped = {
+    ...state,
+    exportedAt: new Date().toISOString()
+  };
+  const datePart = new Date().toISOString().slice(0, 10);
+  const filename = `finplan-backup-${datePart}.json`;
+  const jsonStr = JSON.stringify(stamped, null, 2);
+
+  if (typeof navigator !== 'undefined' && typeof File !== 'undefined' && navigator.share) {
+    try {
+      const file = new File([jsonStr], filename, { type: 'application/json' });
+      if (!navigator.canShare || navigator.canShare({ files: [file] })) {
+        await navigator.share({
+          title: 'Backup FinPlan',
+          text: `Cadangan data FinPlan (${datePart})`,
+          files: [file]
+        });
+        return 'shared';
+      }
+    } catch (err) {
+      if (err && err.name === 'AbortError') {
+        return 'cancelled';
+      }
+    }
+  }
+
+  const blob = new Blob([jsonStr], { type: 'application/json' });
+  triggerDownload(blob, filename);
+  return 'downloaded';
+}
+
 function csvEscape(val) {
   const s = String(val ?? '');
   if (s.includes(',') || s.includes('"') || s.includes('\n')) {
