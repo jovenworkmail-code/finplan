@@ -227,12 +227,13 @@ export function computeMonthSummary(state, ym, carryoverIn = 0) {
   const beforeSavingsStart = Boolean(
     state.settings.savingsStartMonth && diffMonths(state.settings.savingsStartMonth, ym) < 0
   );
-  const discretionaryAllowance = beforeSavingsStart
-    ? 0
-    : Math.min(maxCap, Math.round(Math.max(0, projectedRemainder) * pct));
+  const positiveRemainder = Math.max(0, projectedRemainder);
+  const discretionaryAllowance = maxCap > 0
+    ? Math.min(maxCap, positiveRemainder)
+    : Math.round(positiveRemainder * pct);
   const savingsAllocation = beforeSavingsStart
     ? 0
-    : Math.max(0, projectedRemainder) - discretionaryAllowance;
+    : positiveRemainder - discretionaryAllowance;
 
   const unpaidList = enrichedExpenses
     .filter((e) => !e.paid)

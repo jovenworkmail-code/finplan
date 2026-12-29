@@ -218,7 +218,7 @@ export function PocketsPage({ state, onUpdate, notify }) {
       <div class="card">
         <div class="section-head">
           <h3 class="section-title">Aturan Uang Bebas Pakai</h3>
-          <span class="muted">{formatPercent(state.settings.discretionaryPct, 0)} sisa bersih</span>
+          <span class="muted">Prioritas 1 sebelum tabungan</span>
         </div>
         <div class="grid-2">
           <div class="field" style="margin-bottom:0">

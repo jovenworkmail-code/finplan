@@ -93,8 +93,19 @@ describe('Cashflow Engine vs Excel 2027 Reference', () => {
     expect(year.totals.totalHidup).toBe(13502000);
     expect(year.totals.totalExpense).toBe(50572077);
     expect(year.totals.totalRemainder).toBe(34713660);
-    expect(year.totals.totalDiscretionary).toBe(4991612);
-    expect(year.totals.totalSavings).toBe(29722048);
+    expect(year.totals.totalDiscretionary).toBe(5967937);
+    expect(year.totals.totalSavings).toBe(28745723);
+  });
+
+  it('prioritizes discretionary pocket before savings even before savingsStartMonth', () => {
+    const state = createExcelReferenceFixture();
+    state.settings.savingsStartMonth = '2027-02';
+    const jan = computeMonthSummary(state, '2027-01');
+    const feb = computeMonthSummary(state, '2027-02');
+    expect(jan.discretionaryAllowance).toBe(467937);
+    expect(jan.savingsAllocation).toBe(0);
+    expect(feb.discretionaryAllowance).toBe(500000);
+    expect(feb.savingsAllocation).toBe(feb.projectedRemainder - 500000);
   });
 
   it('computes real current cash balance as 0 before payday and updates when income is received and bills paid', () => {
@@ -170,8 +181,8 @@ describe('Pockets & Investment Projections', () => {
       lastMonthCash: true
     };
     const sim = simulateGoalScenarios(goal, contribs);
-    expect(sim.selected.totalContributed).toBe(29722048);
-    expect(Math.round(sim.selected.finalBalance)).toBeGreaterThan(30500000);
+    expect(sim.selected.totalContributed).toBe(28745723);
+    expect(Math.round(sim.selected.finalBalance)).toBeGreaterThan(29400000);
     expect(sim.benchmarkMm.finalBalance).toBeLessThan(sim.selected.finalBalance);
   });
 
