@@ -172,11 +172,11 @@ export function TargetPage({ state, onUpdate, notify }) {
           <div class="card">
             <div class="section-head">
               <h3 class="section-title">Saldo Aktual (Bibit / Rekening)</h3>
-              <span class="muted">Rencana vs Nyata</span>
+              <span class="muted" style="white-space:nowrap;flex-shrink:0">Rencana vs Nyata</span>
             </div>
             <div class="grid-2">
               <div class="field" style="margin-bottom:0">
-                <label>Saldo Aktual Sekarang (Rp)</label>
+                <label>Saldo Aktual (Rp)</label>
                 <input
                   class="input"
                   type="number"

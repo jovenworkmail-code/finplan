@@ -77,7 +77,7 @@ export function App() {
 
   if (!state.onboarded) {
     return (
-      <div class="app-shell" style="padding:24px 16px;justify-content:center;gap:16px">
+      <div class="app-shell" style="padding:calc(24px + var(--safe-top)) 16px calc(24px + var(--safe-bottom));justify-content:center;gap:16px">
         <div class="card card-hero" style="text-align:center;padding:24px 16px">
           <div class="brand-dot" style="width:54px;height:54px;font-size:24px;border-radius:16px;margin:0 auto 12px">F</div>
           <h1 style="margin:0 0 6px;font-size:22px">Selamat datang di FinPlan</h1>
