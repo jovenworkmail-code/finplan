@@ -17,6 +17,28 @@ export function PocketsPage({ state, onUpdate, notify }) {
   const [addModal, setAddModal] = useState(false);
   const [newName, setNewName] = useState('');
   const [newAmt, setNewAmt] = useState('');
+  const [advanceModal, setAdvanceModal] = useState(false);
+  const [advanceInput, setAdvanceInput] = useState('');
+
+  const saveAdvance = (e) => {
+    e.preventDefault();
+    const val = Math.max(0, Number(advanceInput) || 0);
+    onUpdate((prev) => {
+      const m = prev.months[ym] || { extraIncomes: [], itemStates: {}, customItems: [], pocketTransfers: {} };
+      return {
+        ...prev,
+        months: {
+          ...prev.months,
+          [ym]: {
+            ...m,
+            discretionaryAdvance: val
+          }
+        }
+      };
+    });
+    setAdvanceModal(false);
+    notify(val > 0 ? `Tarik duluan ${formatIDR(val)} aktif (potong bulan depan)` : 'Tarik duluan dibatalkan');
+  };
 
   const setTransfer = (pocketId, value) => {
     onUpdate((prev) => {
@@ -183,9 +205,16 @@ export function PocketsPage({ state, onUpdate, notify }) {
               >
                 <div class="item-title">{p.name}</div>
                 <div class="item-sub">{p.type} · {p.note}</div>
-                {p.extra && p.amount > 0 && (
+                {p.role === 'savings' && p.extra && p.amount > 0 && (
                   <div class="item-sub" style="color:var(--green);margin-top:4px">
                     PU ({Math.round(p.extra.mmPct * 100)}%): {formatIDR(p.extra.mmAmount, hidden)} · Saham ({Math.round(p.extra.eqPct * 100)}%): {formatIDR(p.extra.eqAmount, hidden)}
+                  </div>
+                )}
+                {p.role === 'discretionary' && p.extra && (p.extra.spent > 0 || p.extra.advance > 0 || p.extra.repayment > 0) && (
+                  <div class="item-sub" style="color:var(--amber);margin-top:4px">
+                    {p.extra.spent > 0 ? `Di luar rencana: ${formatIDR(p.extra.spent, hidden)} · Sisa ${formatIDR(p.extra.remaining, hidden)}` : ''}
+                    {p.extra.advance > 0 ? `${p.extra.spent > 0 ? ' · ' : ''}Tarik duluan +${formatIDR(p.extra.advance, hidden)}` : ''}
+                    {p.extra.repayment > 0 ? `${p.extra.spent > 0 || p.extra.advance > 0 ? ' · ' : ''}Potongan bulan lalu -${formatIDR(p.extra.repayment, hidden)}` : ''}
                   </div>
                 )}
               </div>
@@ -217,9 +246,37 @@ export function PocketsPage({ state, onUpdate, notify }) {
 
       <div class="card">
         <div class="section-head">
-          <h3 class="section-title">Aturan Uang Bebas Pakai</h3>
-          <span class="muted">Prioritas 1 sebelum tabungan</span>
+          <div>
+            <h3 class="section-title">Aturan Uang Bebas Pakai</h3>
+            <div class="muted">{formatPercent(state.settings.discretionaryPct, 0)} sisa bersih · potong Di Luar Rencana dulu</div>
+          </div>
+          {!data.beforeSavingsStart && (
+            <button
+              type="button"
+              class="link-btn"
+              onClick={() => {
+                setAdvanceInput(data.discretionaryAdvance ? String(data.discretionaryAdvance) : '');
+                setAdvanceModal(true);
+              }}
+            >
+              Tarik Duluan
+            </button>
+          )}
         </div>
+        {(data.discretionaryAdvance > 0 || data.advanceRepayment > 0) && (
+          <div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:12px">
+            {data.discretionaryAdvance > 0 && (
+              <span class="pill amber">
+                Tarik duluan: +{formatIDR(data.discretionaryAdvance, hidden)} (potong bulan depan)
+              </span>
+            )}
+            {data.advanceRepayment > 0 && (
+              <span class="pill green">
+                Kembali ke Tabungan: -{formatIDR(data.advanceRepayment, hidden)}
+              </span>
+            )}
+          </div>
+        )}
         <div class="grid-2">
           <div class="field" style="margin-bottom:0">
             <label>Persentase (%)</label>
@@ -274,6 +331,38 @@ export function PocketsPage({ state, onUpdate, notify }) {
             <input class="input" type="number" inputMode="numeric" value={newAmt} onInput={(e) => setNewAmt(e.target.value)} placeholder="150000" required />
           </div>
           <button type="submit" class="btn primary full">Tambah Kantong</button>
+        </form>
+      </Modal>
+      <Modal open={advanceModal} title={`Tarik Duluan (${monthLabel(ym)})`} onClose={() => setAdvanceModal(false)}>
+        <form onSubmit={saveAdvance}>
+          <div class="muted" style="margin-bottom:12px">
+            Pinjam dari Tabungan bulan ini ke Uang Bebas Pakai (maks {formatIDR(data.maxAdvanceAvailable, hidden)}). Otomatis memotong Uang Bebas Pakai bulan berikutnya untuk dikembalikan ke Tabungan (0% bunga).
+          </div>
+          <div class="field">
+            <label>Nominal Tarik Duluan (Rp)</label>
+            <input
+              class="input"
+              type="number"
+              inputMode="numeric"
+              min="0"
+              max={data.maxAdvanceAvailable}
+              value={advanceInput}
+              onInput={(e) => setAdvanceInput(e.target.value)}
+              placeholder="200000"
+            />
+          </div>
+          <div class="row">
+            {data.discretionaryAdvance > 0 && (
+              <button
+                type="button"
+                class="btn full"
+                onClick={() => setAdvanceInput('0')}
+              >
+                Reset Rp0
+              </button>
+            )}
+            <button type="submit" class="btn primary full">Simpan</button>
+          </div>
         </form>
       </Modal>
     </>

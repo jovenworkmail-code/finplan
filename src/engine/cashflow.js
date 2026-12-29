@@ -1,4 +1,4 @@
-import { daysInMonth, diffMonths, listYearMonths } from './format.js';
+import { daysInMonth, diffMonths, listYearMonths, addMonths } from './format.js';
 import { getDebtInstallmentForMonth } from './debt.js';
 
 export function computeRecurringAmount(item, ym) {
@@ -147,7 +147,61 @@ export function buildMonthEntries(state, ym) {
   return { incomes, expenses, transactions };
 }
 
-export function computeMonthSummary(state, ym, carryoverIn = 0) {
+function computeBaseAllocations(state, ym, carryoverIn = 0) {
+  const { incomes, expenses, transactions } = buildMonthEntries(state, ym);
+  const effectiveCarryover = state.settings.carryoverEnabled ? carryoverIn : 0;
+  const baseIncome = incomes.reduce((sum, item) => sum + item.amount, 0);
+  const totalIncome = baseIncome + effectiveCarryover;
+
+  const spentByEntry = {};
+  for (const tx of transactions) {
+    if (tx.budgetEntryId) {
+      spentByEntry[tx.budgetEntryId] = (spentByEntry[tx.budgetEntryId] || 0) + (Number(tx.amount) || 0);
+    }
+  }
+
+  let plannedExpense = 0;
+  let budgetOverflowTotal = 0;
+  for (const exp of expenses) {
+    plannedExpense += exp.amount;
+    budgetOverflowTotal += Math.max(0, (spentByEntry[exp.id] || 0) - exp.amount);
+  }
+
+  const positivePlanned = Math.max(0, totalIncome - plannedExpense - budgetOverflowTotal);
+  const pct = Number(state.settings.discretionaryPct) || 0;
+  const maxCap = Number(state.settings.discretionaryMax) || 0;
+  const beforeSavingsStart = Boolean(
+    state.settings.savingsStartMonth && diffMonths(state.settings.savingsStartMonth, ym) < 0
+  );
+  const baseDiscretionary = beforeSavingsStart
+    ? positivePlanned
+    : Math.min(maxCap > 0 ? maxCap : positivePlanned, Math.round(positivePlanned * pct));
+  const baseSavings = beforeSavingsStart ? 0 : Math.max(0, positivePlanned - baseDiscretionary);
+  return { beforeSavingsStart, baseDiscretionary, baseSavings };
+}
+
+function computeIncomingAdvanceDebt(state, targetYm) {
+  const monthsMap = state.months || {};
+  const earlierAdvances = Object.keys(monthsMap)
+    .filter((k) => diffMonths(k, targetYm) > 0 && (Number(monthsMap[k]?.discretionaryAdvance) || 0) > 0)
+    .sort();
+  if (earlierAdvances.length === 0) return 0;
+
+  let curYm = earlierAdvances[0];
+  let debt = 0;
+  while (diffMonths(curYm, targetYm) > 0) {
+    const { beforeSavingsStart, baseDiscretionary, baseSavings } = computeBaseAllocations(state, curYm, 0);
+    const repay = Math.min(debt, baseDiscretionary);
+    const afterRepaySavings = baseSavings + repay;
+    const rawAdv = Math.max(0, Number(monthsMap[curYm]?.discretionaryAdvance) || 0);
+    const actualAdv = beforeSavingsStart ? 0 : Math.min(rawAdv, afterRepaySavings);
+    debt = debt - repay + actualAdv;
+    curYm = addMonths(curYm, 1);
+  }
+  return debt;
+}
+
+export function computeMonthSummary(state, ym, carryoverIn = 0, incomingAdvanceOverride = null) {
   const { incomes, expenses, transactions } = buildMonthEntries(state, ym);
   const effectiveCarryover = state.settings.carryoverEnabled ? carryoverIn : 0;
 
@@ -227,13 +281,30 @@ export function computeMonthSummary(state, ym, carryoverIn = 0) {
   const beforeSavingsStart = Boolean(
     state.settings.savingsStartMonth && diffMonths(state.settings.savingsStartMonth, ym) < 0
   );
-  const positiveRemainder = Math.max(0, projectedRemainder);
-  const discretionaryAllowance = maxCap > 0
-    ? Math.min(maxCap, positiveRemainder)
-    : Math.round(positiveRemainder * pct);
-  const savingsAllocation = beforeSavingsStart
-    ? 0
-    : positiveRemainder - discretionaryAllowance;
+  const positivePlanned = Math.max(0, totalIncome - plannedExpense - budgetOverflowTotal);
+  const baseDiscretionary = beforeSavingsStart
+    ? positivePlanned
+    : Math.min(maxCap > 0 ? maxCap : positivePlanned, Math.round(positivePlanned * pct));
+  const baseSavings = beforeSavingsStart ? 0 : Math.max(0, positivePlanned - baseDiscretionary);
+
+  const monthRecord = (state.months && state.months[ym]) || {};
+  const incomingAdvanceDebt = incomingAdvanceOverride !== null
+    ? incomingAdvanceOverride
+    : computeIncomingAdvanceDebt(state, ym);
+  const advanceRepayment = Math.min(incomingAdvanceDebt, baseDiscretionary);
+  const afterRepayDiscretionary = baseDiscretionary - advanceRepayment;
+  const afterRepaySavings = baseSavings + advanceRepayment;
+  const rawAdvance = Math.max(0, Number(monthRecord.discretionaryAdvance) || 0);
+  const discretionaryAdvance = beforeSavingsStart ? 0 : Math.min(rawAdvance, afterRepaySavings);
+
+  const discretionaryAllowance = afterRepayDiscretionary + discretionaryAdvance;
+  const grossSavings = afterRepaySavings - discretionaryAdvance;
+  const remainingAdvanceDebt = incomingAdvanceDebt - advanceRepayment + discretionaryAdvance;
+
+  const discretionarySpent = Math.min(discretionaryAllowance, unplannedTotal);
+  const unplannedOverflow = Math.max(0, unplannedTotal - discretionaryAllowance);
+  const discretionaryRemaining = discretionaryAllowance - discretionarySpent;
+  const savingsAllocation = Math.max(0, grossSavings - unplannedOverflow);
 
   const unpaidList = enrichedExpenses
     .filter((e) => !e.paid)
@@ -268,6 +339,14 @@ export function computeMonthSummary(state, ym, carryoverIn = 0) {
     currentCashBalance,
     projectedRemainder,
     discretionaryAllowance,
+    discretionarySpent,
+    discretionaryRemaining,
+    discretionaryAdvance,
+    advanceRepayment,
+    incomingAdvanceDebt,
+    remainingAdvanceDebt,
+    maxAdvanceAvailable: afterRepaySavings,
+    beforeSavingsStart,
     savingsAllocation,
     unpaidList
   };
@@ -277,6 +356,7 @@ export function computeYearSummary(state, year) {
   const ymList = listYearMonths(year);
   const months = [];
   let runningCarryover = 0;
+  let runningAdvanceDebt = computeIncomingAdvanceDebt(state, ymList[0]);
   let cumulativeSavings = 0;
 
   let totalIncome = 0;
@@ -290,10 +370,11 @@ export function computeYearSummary(state, year) {
   let totalSavings = 0;
 
   for (const ym of ymList) {
-    const summary = computeMonthSummary(state, ym, runningCarryover);
+    const summary = computeMonthSummary(state, ym, runningCarryover, runningAdvanceDebt);
     if (state.settings.carryoverEnabled) {
       runningCarryover = summary.projectedRemainder;
     }
+    runningAdvanceDebt = summary.remainingAdvanceDebt;
     cumulativeSavings += summary.savingsAllocation;
 
     totalIncome += summary.baseIncome;

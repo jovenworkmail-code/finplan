@@ -44,7 +44,14 @@ export function computePockets(state, ym) {
           mmPct,
           eqPct
         }
-      : null;
+      : p.role === 'discretionary'
+        ? {
+            spent: summary.discretionarySpent,
+            remaining: summary.discretionaryRemaining,
+            advance: summary.discretionaryAdvance,
+            repayment: summary.advanceRepayment
+          }
+        : null;
     return {
       ...p,
       amount,
@@ -66,6 +73,11 @@ export function computePockets(state, ym) {
     totalTransferred,
     mainPocketRemaining,
     unallocated,
-    allTransferred: pockets.filter((p) => p.amount > 0).every((p) => p.transferred)
+    allTransferred: pockets.filter((p) => p.amount > 0).every((p) => p.transferred),
+    discretionaryAdvance: summary.discretionaryAdvance,
+    advanceRepayment: summary.advanceRepayment,
+    remainingAdvanceDebt: summary.remainingAdvanceDebt,
+    maxAdvanceAvailable: summary.maxAdvanceAvailable,
+    beforeSavingsStart: summary.beforeSavingsStart
   };
 }
