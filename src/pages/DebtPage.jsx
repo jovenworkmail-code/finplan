@@ -2,6 +2,7 @@ import { useState } from 'preact/hooks';
 import { computeDebtDashboard, computeLimitRestored, simulateNewLoan } from '../engine/debt.js';
 import { formatIDR, formatPercent, monthLabel, addMonths } from '../engine/format.js';
 import { Icon } from '../components/Icons.jsx';
+import { BrandIcon } from '../components/BrandIcon.jsx';
 import { Modal } from '../components/Modal.jsx';
 
 export function DebtPage({ state, onUpdate, notify }) {
@@ -165,6 +166,7 @@ export function DebtPage({ state, onUpdate, notify }) {
           <div class="list">
             {dash.items.map((d) => (
               <div key={d.id} class="list-item">
+                <BrandIcon name={`${d.name} ${d.provider}`} category="Utang & Cicilan" size={30} />
                 <div class="item-body">
                   <div class="item-title">{d.name}</div>
                   <div class="item-sub">

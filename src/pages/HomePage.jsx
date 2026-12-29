@@ -11,6 +11,7 @@ import {
   parseYm
 } from '../engine/format.js';
 import { Icon } from '../components/Icons.jsx';
+import { BrandIcon } from '../components/BrandIcon.jsx';
 import { Modal } from '../components/Modal.jsx';
 import { useDragTick } from '../components/useDragTick.js';
 
@@ -337,6 +338,7 @@ export function HomePage({ state, onUpdate, onNavigate, notify }) {
                   aria-label="Tandai lunas"
                   {...homeBillDrag.bindCheck(item.id, false)}
                 />
+                <BrandIcon name={item.name} category={item.category} size={28} />
                 <div class="item-body">
                   <div class="item-title">{item.name}</div>
                   <div class="item-sub">{item.category} · Tgl {item.dueDay}</div>

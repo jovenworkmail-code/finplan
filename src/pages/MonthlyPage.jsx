@@ -3,6 +3,7 @@ import { computeMonthSummary, computeYearSummary } from '../engine/cashflow.js';
 import { addMonths, formatIDR, formatCompactIDR, monthLabel, monthShort, parseYm, todayIso } from '../engine/format.js';
 import { exportYearCsv, exportYearExcel } from '../store/export.js';
 import { Icon } from '../components/Icons.jsx';
+import { BrandIcon } from '../components/BrandIcon.jsx';
 import { Modal } from '../components/Modal.jsx';
 import { ReportModal } from '../components/ReportModal.jsx';
 import { BarChart } from '../components/BarChart.jsx';
@@ -26,6 +27,14 @@ export function MonthlyPage({ state, onUpdate, notify }) {
   const [viewMode, setViewMode] = useState('month');
   const [catFilter, setCatFilter] = useState('Semua');
   const [grouped, setGrouped] = useState(true);
+  const expenseView = state.settings.expenseView || 'card';
+  const toggleExpenseView = () => {
+    const next = expenseView === 'card' ? 'list' : 'card';
+    onUpdate((prev) => ({
+      ...prev,
+      settings: { ...prev.settings, expenseView: next }
+    }));
+  };
 
   const [incomeModal, setIncomeModal] = useState(false);
   const [incName, setIncName] = useState('');
@@ -345,6 +354,73 @@ export function MonthlyPage({ state, onUpdate, notify }) {
       .filter(Boolean);
   })();
 
+  const renderExpenseCard = (exp) => (
+    <div
+      key={exp.id}
+      role="button"
+      tabIndex={0}
+      class={`kanban-card ${exp.paid ? 'paid' : ''}`}
+      onClick={() => setPaid(exp.id, !exp.paid)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          setPaid(exp.id, !exp.paid);
+        }
+      }}
+    >
+      <div class="kanban-top">
+        <BrandIcon name={exp.name} category={exp.category} size={30} />
+        <div class="row" style="gap:2px">
+          <button
+            type="button"
+            class="kanban-mini-btn"
+            aria-label={`Ubah nominal ${exp.name}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              setEditActual(exp);
+              setActualVal(exp.actualAmount !== null ? String(exp.actualAmount) : String(exp.plannedAmount));
+            }}
+          >
+            <Icon name="edit" size={13} />
+          </button>
+          {exp.source === 'custom' && (
+            <button
+              type="button"
+              class="kanban-mini-btn"
+              aria-label={`Hapus ${exp.name}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                deleteCustomItem(exp.refId);
+              }}
+            >
+              <Icon name="trash" size={13} />
+            </button>
+          )}
+        </div>
+      </div>
+      <div class="kanban-name">{exp.name}</div>
+      <div class="kanban-foot">
+        <div>
+          <div class="kanban-amt">
+            {exp.loggedSpent > 0 && !exp.paid
+              ? formatIDR(exp.remainingBudget, hidden)
+              : formatIDR(exp.amount, hidden)}
+          </div>
+          <div class="kanban-meta">
+            {exp.loggedSpent > 0 && !exp.paid
+              ? `sisa dr ${formatCompactIDR(exp.amount, hidden)}`
+              : `Tgl ${exp.dueDay || 1}`}
+          </div>
+        </div>
+        {exp.paid && (
+          <span class="kanban-done-tag">
+            <Icon name="check" size={11} /> Lunas
+          </span>
+        )}
+      </div>
+    </div>
+  );
+
   const renderExpenseRow = (exp) => {
     const meta = getCategoryMeta(exp.category);
     return (
@@ -357,6 +433,7 @@ export function MonthlyPage({ state, onUpdate, notify }) {
         >
           {exp.paid && <Icon name="check" size={14} />}
         </button>
+        <BrandIcon name={exp.name} category={exp.category} size={28} />
         <div
           class="item-body"
           style="cursor:pointer"
@@ -494,15 +571,25 @@ export function MonthlyPage({ state, onUpdate, notify }) {
             <div class="section-head">
               <div>
                 <h3 class="section-title">Pengeluaran</h3>
-                <div class="muted">{summary.paidCount} dari {summary.totalBillsCount} pos lunas ({billProgress}%)</div>
+                <div class="muted">
+                  {summary.paidCount}/{summary.totalBillsCount} lunas ({billProgress}%)
+                  {expenseView === 'card' ? ' · tap kartu untuk lunas' : ''}
+                </div>
               </div>
-              <div class="row" style="gap:4px">
+              <div class="row" style="gap:2px">
+                <button
+                  type="button"
+                  class="link-btn muted-link"
+                  onClick={toggleExpenseView}
+                >
+                  {expenseView === 'card' ? 'Card' : 'List'}
+                </button>
                 <button
                   type="button"
                   class={`link-btn ${grouped ? '' : 'muted-link'}`}
                   onClick={() => setGrouped((v) => !v)}
                 >
-                  {grouped ? 'Grup: On' : 'Grup: Off'}
+                  {grouped ? 'Grup' : 'Polos'}
                 </button>
                 <button type="button" class="link-btn" onClick={() => setItemModal(true)}>+ Pos</button>
               </div>
@@ -538,11 +625,21 @@ export function MonthlyPage({ state, onUpdate, notify }) {
                       </div>
                       <span class="group-total">{formatIDR(grp.total, hidden)}</span>
                     </div>
-                    <div class="list">
-                      {grp.items.map(renderExpenseRow)}
-                    </div>
+                    {expenseView === 'card' ? (
+                      <div class="kanban-grid">
+                        {grp.items.map(renderExpenseCard)}
+                      </div>
+                    ) : (
+                      <div class="list">
+                        {grp.items.map(renderExpenseRow)}
+                      </div>
+                    )}
                   </div>
                 ))}
+              </div>
+            ) : expenseView === 'card' ? (
+              <div class="kanban-grid">
+                {filteredExpenses.map(renderExpenseCard)}
               </div>
             ) : (
               <div class="list">
