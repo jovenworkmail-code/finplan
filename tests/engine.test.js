@@ -179,11 +179,24 @@ describe('Debt Engine', () => {
 });
 
 describe('Pockets & Investment Projections', () => {
-  it('allocates pockets summing cleanly to total income', () => {
+  it('allocates pockets summing cleanly to total income and syncs main pocket with received income', () => {
     const state = createExcelReferenceFixture();
-    const pk = computePockets(state, '2027-06');
-    expect(pk.totalAllocated).toBe(pk.totalIncome);
-    expect(pk.unallocated).toBe(0);
+    const pkBefore = computePockets(state, '2027-06');
+    expect(pkBefore.totalAllocated).toBe(pkBefore.totalIncome);
+    expect(pkBefore.unallocated).toBe(0);
+    expect(pkBefore.totalReceivedIncome).toBe(0);
+    expect(pkBefore.mainPocketRemaining).toBe(0);
+
+    state.months['2027-06'] = {
+      extraIncomes: [],
+      itemStates: {},
+      incomeStates: { 'salary:2027-06': { received: true } },
+      customItems: [],
+      pocketTransfers: {}
+    };
+    const pkAfter = computePockets(state, '2027-06');
+    expect(pkAfter.totalReceivedIncome).toBe(6100000);
+    expect(pkAfter.mainPocketRemaining).toBe(6100000);
   });
 
   it('matches mutual fund compounding with final month as cash', () => {

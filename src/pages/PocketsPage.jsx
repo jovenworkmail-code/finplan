@@ -183,13 +183,20 @@ export function PocketsPage({ state, onUpdate, notify }) {
       <div class="card card-hero">
         <div class="row-between">
           <span class="hero-label">Sisa di Kantong Utama</span>
-          <span class={`pill ${data.allTransferred ? 'green' : 'amber'}`}>
-            {data.allTransferred ? 'Semua Ditransfer' : 'Belum Selesai'}
+          <span class={`pill ${data.totalReceivedIncome === 0 ? 'amber' : data.allTransferred ? 'green' : 'amber'}`}>
+            {data.totalReceivedIncome === 0
+              ? 'Menunggu Pemasukan'
+              : data.allTransferred
+                ? 'Semua Ditransfer'
+                : 'Belum Selesai'}
           </span>
         </div>
         <div class="hero-amount">{formatIDR(data.mainPocketRemaining, hidden)}</div>
         <div class="hero-sub">
-          <span class="pill">Masuk: {formatIDR(data.totalIncome, hidden)}</span>
+          <span class="pill">Diterima: {formatIDR(data.totalReceivedIncome, hidden)}</span>
+          {data.pendingIncome > 0 && (
+            <span class="pill">Rencana: {formatIDR(data.totalIncome, hidden)}</span>
+          )}
           <span class="pill green">Sudah pindah: {formatIDR(data.totalTransferred, hidden)}</span>
           {data.unallocated > 0 && (
             <span class="pill blue">Buffer kas: {formatIDR(data.unallocated, hidden)}</span>

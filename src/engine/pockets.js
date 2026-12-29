@@ -62,12 +62,14 @@ export function computePockets(state, ym) {
 
   const totalAllocated = pockets.reduce((sum, p) => sum + p.amount, 0);
   const totalTransferred = pockets.filter((p) => p.transferred).reduce((sum, p) => sum + p.amount, 0);
-  const mainPocketRemaining = summary.totalIncome - totalTransferred;
+  const mainPocketRemaining = summary.totalReceivedIncome - totalTransferred;
   const unallocated = summary.totalIncome - totalAllocated;
 
   return {
     ym,
     totalIncome: summary.totalIncome,
+    totalReceivedIncome: summary.totalReceivedIncome,
+    pendingIncome: summary.pendingIncome,
     pockets,
     totalAllocated,
     totalTransferred,
