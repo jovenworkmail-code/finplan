@@ -1,6 +1,7 @@
 import { computeMonthSummary, computeYearSummary } from '../engine/cashflow.js';
 import { computeDebtDashboard } from '../engine/debt.js';
 import { simulateGoalScenarios } from '../engine/invest.js';
+import { buildGroupedIcs, getReminderGroupsForScope } from '../engine/reminders.js';
 import { formatIDR, monthLabel, parseYm, todayIso } from '../engine/format.js';
 
 function triggerDownload(blob, filename) {
@@ -408,4 +409,14 @@ export function downloadHtmlReport(state, scope = 'month') {
   const suffix = scope === 'year' ? String(year) : state.activeMonth;
   const blob = new Blob([html], { type: 'text/html;charset=utf-8;' });
   triggerDownload(blob, `finplan-report-${suffix}.html`);
+}
+
+export function exportGoogleCalendarIcs(state, scope = 'year', includeLiving = false) {
+  const groups = getReminderGroupsForScope(state, scope, includeLiving);
+  const ics = buildGroupedIcs(groups);
+  const { year } = parseYm(state.activeMonth);
+  const suffix = scope === 'year' ? String(year) : state.activeMonth;
+  const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8;' });
+  triggerDownload(blob, `finplan-google-calendar-${suffix}.ics`);
+  return groups.length;
 }

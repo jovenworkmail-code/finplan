@@ -1,4 +1,5 @@
 import { createEmptyState, SCHEMA_VERSION } from './defaults.js';
+import { addMonths } from '../engine/format.js';
 
 const DB_NAME = 'finplan_db';
 const DB_VERSION = 1;
@@ -24,17 +25,49 @@ function openDatabase() {
   });
 }
 
+function migrateSalaryLines(rawSettings, fallbackMonth) {
+  if (Array.isArray(rawSettings?.salaryLines) && rawSettings.salaryLines.length > 0) {
+    return rawSettings.salaryLines;
+  }
+  const base = Number(rawSettings?.baseSalary) || 0;
+  const nextSal = Number(rawSettings?.newSalary) || 0;
+  const changeYm = rawSettings?.salaryChangeMonth || '';
+  const startYm = rawSettings?.salaryStartMonth || fallbackMonth || '2027-01';
+  const lines = [];
+  if (base > 0) {
+    lines.push({
+      id: 'sal-1',
+      startMonth: startYm,
+      endMonth: changeYm && nextSal > 0 ? addMonths(changeYm, -1) : '',
+      amount: base,
+      note: 'Gaji Pokok'
+    });
+  }
+  if (nextSal > 0 && changeYm) {
+    lines.push({
+      id: 'sal-2',
+      startMonth: changeYm,
+      endMonth: '',
+      amount: nextSal,
+      note: 'Penyesuaian Gaji'
+    });
+  }
+  return lines;
+}
+
 export function normalizeState(raw) {
   const empty = createEmptyState(raw?.activeMonth || '2027-01');
   if (!raw || typeof raw !== 'object') return empty;
+  const mergedSettings = {
+    ...empty.settings,
+    ...(raw.settings || {})
+  };
+  mergedSettings.salaryLines = migrateSalaryLines(mergedSettings, raw?.activeMonth || empty.activeMonth);
   return {
     ...empty,
     ...raw,
     schemaVersion: SCHEMA_VERSION,
-    settings: {
-      ...empty.settings,
-      ...(raw.settings || {})
-    },
+    settings: mergedSettings,
     categories: Array.isArray(raw.categories) && raw.categories.length ? raw.categories : empty.categories,
     presets: Array.isArray(raw.presets) ? raw.presets : empty.presets,
     recurring: Array.isArray(raw.recurring) ? raw.recurring : empty.recurring,

@@ -1,8 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { computeMonthSummary, computeYearSummary } from '../src/engine/cashflow.js';
+import { computeMonthSummary, computeYearSummary, getSalaryForMonth } from '../src/engine/cashflow.js';
 import { computePockets } from '../src/engine/pockets.js';
 import { computeDebtDashboard, computeLimitRestored, simulateNewLoan } from '../src/engine/debt.js';
 import { simulateGoalScenarios, computeTripBudget } from '../src/engine/invest.js';
+import { groupDueBillsByDate, buildGroupedIcs, getUpcomingReminders } from '../src/engine/reminders.js';
 import { getLastWorkdayOfMonth, daysUntilPayday } from '../src/engine/format.js';
 import { createEmptyState } from '../src/store/defaults.js';
 
@@ -242,5 +243,33 @@ describe('Pockets & Investment Projections', () => {
     expect(feb2027.getDate()).toBe(26);
     expect(daysUntilPayday(31, new Date(2027, 0, 25), 'last_workday')).toBe(4);
     expect(daysUntilPayday(31, new Date(2027, 0, 30), 'last_workday')).toBe(27);
+  });
+
+  it('resolves One2many salaryLines across multiple periods and groups due-date reminders with H-7/H-3/H-1 alarms', () => {
+    const settings = {
+      salaryLines: [
+        { id: 's1', startMonth: '2027-01', endMonth: '2027-01', amount: 5200000 },
+        { id: 's2', startMonth: '2027-02', endMonth: '2027-06', amount: 6100000 },
+        { id: 's3', startMonth: '2027-07', endMonth: '', amount: 7000000 }
+      ]
+    };
+    expect(getSalaryForMonth(settings, '2026-12')).toBe(0);
+    expect(getSalaryForMonth(settings, '2027-01')).toBe(5200000);
+    expect(getSalaryForMonth(settings, '2027-02')).toBe(6100000);
+    expect(getSalaryForMonth(settings, '2027-07')).toBe(7000000);
+
+    const state = createExcelReferenceFixture();
+    const groups = groupDueBillsByDate(state, ['2027-01']);
+    const jan1 = groups.find((g) => g.dateIso === '2027-01-01');
+    expect(jan1.count).toBe(3);
+    const ics = buildGroupedIcs([jan1]);
+    expect(ics).toContain('BEGIN:VEVENT');
+    expect(ics).toContain('TRIGGER:-P7D');
+    expect(ics).toContain('TRIGGER:-P3D');
+    expect(ics).toContain('TRIGGER:-P1D');
+    expect((ics.match(/BEGIN:VEVENT/g) || []).length).toBe(1);
+
+    const upcoming = getUpcomingReminders(state, new Date(2026, 11, 30));
+    expect(upcoming.some((u) => u.dateIso === '2027-01-01' && u.daysLeft === 2)).toBe(true);
   });
 });

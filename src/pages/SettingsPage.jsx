@@ -8,6 +8,7 @@ import { Icon } from '../components/Icons.jsx';
 import { BrandIcon } from '../components/BrandIcon.jsx';
 import { Modal } from '../components/Modal.jsx';
 import { ReportModal } from '../components/ReportModal.jsx';
+import { ReminderModal } from '../components/ReminderModal.jsx';
 
 export function SettingsPage({ state, onUpdate, onReplaceState, storageStatus = 'checking', notify }) {
   const fileRef = useRef(null);
@@ -20,6 +21,14 @@ export function SettingsPage({ state, onUpdate, onReplaceState, storageStatus = 
   const [pinConfirm, setPinConfirm] = useState('');
   const [newCatName, setNewCatName] = useState('');
   const [reportOpen, setReportOpen] = useState(false);
+  const [reminderOpen, setReminderOpen] = useState(false);
+
+  const [salModal, setSalModal] = useState(false);
+  const [editingSalId, setEditingSalId] = useState(null);
+  const [sStart, setSStart] = useState(state.activeMonth);
+  const [sEnd, setSEnd] = useState('');
+  const [sAmt, setSAmt] = useState('');
+  const [sNote, setSNote] = useState('');
 
   const [recModal, setRecModal] = useState(false);
   const [editingRecId, setEditingRecId] = useState(null);
@@ -236,6 +245,50 @@ export function SettingsPage({ state, onUpdate, onReplaceState, storageStatus = 
     }));
   };
 
+  const openNewSalaryLine = () => {
+    setEditingSalId(null);
+    setSStart(state.activeMonth);
+    setSEnd('');
+    setSAmt('');
+    setSNote('');
+    setSalModal(true);
+  };
+
+  const openEditSalaryLine = (line) => {
+    setEditingSalId(line.id);
+    setSStart(line.startMonth || state.activeMonth);
+    setSEnd(line.endMonth || '');
+    setSAmt(String(line.amount || 0));
+    setSNote(line.note || '');
+    setSalModal(true);
+  };
+
+  const saveSalaryLine = (e) => {
+    e.preventDefault();
+    const amt = Math.max(0, Number(sAmt) || 0);
+    if (!sStart.trim() || amt <= 0) return;
+    const payload = {
+      startMonth: sStart.trim(),
+      endMonth: sEnd.trim(),
+      amount: amt,
+      note: sNote.trim()
+    };
+    const curLines = state.settings.salaryLines || [];
+    const nextLines = editingSalId
+      ? curLines.map((l) => (l.id === editingSalId ? { ...l, ...payload } : l))
+      : [...curLines, { id: `sal-${Date.now()}`, ...payload }];
+    nextLines.sort((a, b) => String(a.startMonth || '').localeCompare(String(b.startMonth || '')));
+    updateSettings({ salaryLines: nextLines });
+    setSalModal(false);
+    notify(editingSalId ? 'Baris gaji diperbarui' : 'Baris gaji ditambahkan');
+  };
+
+  const removeSalaryLine = (id) => {
+    const nextLines = (state.settings.salaryLines || []).filter((l) => l.id !== id);
+    updateSettings({ salaryLines: nextLines });
+    notify('Baris gaji dihapus');
+  };
+
   const openSection = (id) => {
     setSection(id);
     window.scrollTo(0, 0);
@@ -246,7 +299,7 @@ export function SettingsPage({ state, onUpdate, onReplaceState, storageStatus = 
       id: 'salary',
       icon: 'wallet',
       title: 'Gaji & Arus Kas',
-      sub: `${formatCompactIDR(state.settings.baseSalary || 0, state.settings.privacyMode)} · ${(state.settings.paydayMode || 'last_workday') === 'last_workday' ? 'Hari kerja terakhir' : `Tgl ${state.settings.paydayDay || 31}`}`
+      sub: `${(state.settings.salaryLines || []).length} periode gaji · ${(state.settings.paydayMode || 'last_workday') === 'last_workday' ? 'Hari kerja terakhir' : `Tgl ${state.settings.paydayDay || 31}`}`
     },
     {
       id: 'recurring',
@@ -320,93 +373,88 @@ export function SettingsPage({ state, onUpdate, onReplaceState, storageStatus = 
           </div>
 
           {section === 'salary' && (
-            <div class="card">
-              <div class="grid-2">
-                <div class="field">
-                  <label>Gaji Pokok Bersih (Rp)</label>
-                  <input
-                    class="input"
-                    type="number"
-                    inputMode="numeric"
-                    value={state.settings.baseSalary || 0}
-                    onInput={(e) => updateSettings({ baseSalary: Math.max(0, Number(e.target.value) || 0) })}
-                  />
+            <>
+              <div class="card">
+                <div class="section-head">
+                  <div>
+                    <h3 class="section-title">Jadwal & Riwayat Gaji</h3>
+                    <div class="muted">Daftar periode gaji (tap baris untuk edit)</div>
+                  </div>
+                  <button type="button" class="link-btn" onClick={openNewSalaryLine}>+ Baris</button>
                 </div>
-                <div class="field">
-                  <label>Jadwal Gajian</label>
-                  <select
-                    class="select"
-                    value={state.settings.paydayMode || 'last_workday'}
-                    onChange={(e) => updateSettings({ paydayMode: e.target.value })}
-                  >
-                    <option value="last_workday">Hari kerja terakhir</option>
-                    <option value="fixed">Tanggal tetap</option>
-                  </select>
-                </div>
+                {(state.settings.salaryLines || []).length === 0 ? (
+                  <div class="muted">Belum ada baris gaji. Tap + Baris untuk menambahkan.</div>
+                ) : (
+                  <div class="list">
+                    {(state.settings.salaryLines || []).map((line) => (
+                      <div key={line.id} class="list-item">
+                        <div class="item-body" style="cursor:pointer" onClick={() => openEditSalaryLine(line)}>
+                          <div class="item-title">
+                            {line.startMonth || '-'} s/d {line.endMonth || 'Seterusnya'}
+                          </div>
+                          <div class="item-sub">{line.note || 'Gaji bersih bulanan'}</div>
+                        </div>
+                        <div class="row">
+                          <span class="item-amt">{formatIDR(line.amount, state.settings.privacyMode)}</span>
+                          <button type="button" class="icon-btn" style="width:28px;height:28px" onClick={() => removeSalaryLine(line.id)}>
+                            <Icon name="trash" size={14} />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
-              {(state.settings.paydayMode || 'last_workday') === 'fixed' && (
-                <div class="field">
-                  <label>Tanggal Gajian Tetap (1-31)</label>
-                  <input
-                    class="input"
-                    type="number"
-                    min="1"
-                    max="31"
-                    value={state.settings.paydayDay || 31}
-                    onInput={(e) => updateSettings({ paydayDay: Math.max(1, Math.min(31, Number(e.target.value) || 31)) })}
-                  />
+
+              <div class="card">
+                <div class="section-head">
+                  <h3 class="section-title">Jadwal Gajian & Tabungan</h3>
                 </div>
-              )}
-              <div class="grid-2">
-                <div class="field">
-                  <label>Gaji Baru (opsional)</label>
-                  <input
-                    class="input"
-                    type="number"
-                    inputMode="numeric"
-                    value={state.settings.newSalary || 0}
-                    onInput={(e) => updateSettings({ newSalary: Math.max(0, Number(e.target.value) || 0) })}
-                  />
+                <div class="grid-2">
+                  <div class="field">
+                    <label>Jadwal Gajian</label>
+                    <select
+                      class="select"
+                      value={state.settings.paydayMode || 'last_workday'}
+                      onChange={(e) => updateSettings({ paydayMode: e.target.value })}
+                    >
+                      <option value="last_workday">Hari kerja terakhir</option>
+                      <option value="fixed">Tanggal tetap</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label>Mulai Tabungan</label>
+                    <input
+                      class="input"
+                      value={state.settings.savingsStartMonth || ''}
+                      placeholder="2027-02"
+                      onInput={(e) => updateSettings({ savingsStartMonth: e.target.value.trim() })}
+                    />
+                  </div>
                 </div>
-                <div class="field">
-                  <label>Mulai Gaji Baru</label>
+                {(state.settings.paydayMode || 'last_workday') === 'fixed' && (
+                  <div class="field">
+                    <label>Tanggal Gajian Tetap (1-31)</label>
+                    <input
+                      class="input"
+                      type="number"
+                      min="1"
+                      max="31"
+                      value={state.settings.paydayDay || 31}
+                      onInput={(e) => updateSettings({ paydayDay: Math.max(1, Math.min(31, Number(e.target.value) || 31)) })}
+                    />
+                  </div>
+                )}
+                <label class="row" style="font-size:13px;cursor:pointer;margin-top:4px">
                   <input
-                    class="input"
-                    value={state.settings.salaryChangeMonth || ''}
-                    placeholder="2027-02"
-                    onInput={(e) => updateSettings({ salaryChangeMonth: e.target.value.trim() })}
+                    type="checkbox"
+                    checked={Boolean(state.settings.carryoverEnabled)}
+                    onChange={(e) => updateSettings({ carryoverEnabled: e.target.checked })}
                   />
-                </div>
+                  Bawa sisa/minus bulan lalu ke bulan berikutnya (Carry-over)
+                </label>
               </div>
-              <div class="grid-2">
-                <div class="field">
-                  <label>Mulai Gaji Aktif</label>
-                  <input
-                    class="input"
-                    value={state.settings.salaryStartMonth || ''}
-                    placeholder="2027-01"
-                    onInput={(e) => updateSettings({ salaryStartMonth: e.target.value.trim() })}
-                  />
-                </div>
-                <div class="field">
-                  <label>Mulai Tabungan</label>
-                  <input
-                    class="input"
-                    value={state.settings.savingsStartMonth || ''}
-                    placeholder="2027-02"
-                    onInput={(e) => updateSettings({ savingsStartMonth: e.target.value.trim() })}
-                  />
-                </div>
-              </div>
-              <label class="row" style="font-size:13px;cursor:pointer;margin-top:4px">
-                <input
-                  type="checkbox"
-                  checked={Boolean(state.settings.carryoverEnabled)}
-                  onChange={(e) => updateSettings({ carryoverEnabled: e.target.checked })}
-                />
-                Bawa sisa/minus bulan lalu ke bulan berikutnya (Carry-over)
-              </label>
-            </div>
+            </>
           )}
 
           {section === 'recurring' && (
@@ -588,6 +636,9 @@ export function SettingsPage({ state, onUpdate, onReplaceState, storageStatus = 
                 <button type="button" class="btn full" style="margin-bottom:8px" onClick={() => setReportOpen(true)}>
                   Generate Report (PDF / Teks / Excel)
                 </button>
+                <button type="button" class="btn full" style="margin-bottom:8px" onClick={() => setReminderOpen(true)}>
+                  Reminder Google Calendar (H-7 / H-3 / H-1)
+                </button>
                 <div class="grid-2">
                   <button type="button" class="btn" onClick={() => exportYearExcel(state, year)}>Excel {year}</button>
                   <button type="button" class="btn" onClick={() => exportYearCsv(state, year)}>CSV {year}</button>
@@ -728,11 +779,42 @@ export function SettingsPage({ state, onUpdate, onReplaceState, storageStatus = 
         </form>
       </Modal>
 
+      <Modal open={salModal} title={editingSalId ? 'Edit Baris Gaji' : 'Tambah Baris Gaji'} onClose={() => setSalModal(false)}>
+        <form onSubmit={saveSalaryLine}>
+          <div class="grid-2">
+            <div class="field">
+              <label>Mulai Bulan (YYYY-MM)</label>
+              <input class="input" value={sStart} onInput={(e) => setSStart(e.target.value)} placeholder="2027-01" required />
+            </div>
+            <div class="field">
+              <label>Berakhir (opsional)</label>
+              <input class="input" value={sEnd} onInput={(e) => setSEnd(e.target.value)} placeholder="Kosong = terus" />
+            </div>
+          </div>
+          <div class="field">
+            <label>Nominal Gaji Bersih (Rp)</label>
+            <input class="input" type="number" inputMode="numeric" value={sAmt} onInput={(e) => setSAmt(e.target.value)} placeholder="6100000" required />
+          </div>
+          <div class="field">
+            <label>Catatan (opsional)</label>
+            <input class="input" value={sNote} onInput={(e) => setSNote(e.target.value)} placeholder="Contoh: Gaji Awal / Naik Gaji" />
+          </div>
+          <button type="submit" class="btn primary full">Simpan Baris Gaji</button>
+        </form>
+      </Modal>
+
       <ReportModal
         open={reportOpen}
         state={state}
         initialScope="month"
         onClose={() => setReportOpen(false)}
+        notify={notify}
+      />
+
+      <ReminderModal
+        open={reminderOpen}
+        state={state}
+        onClose={() => setReminderOpen(false)}
         notify={notify}
       />
     </>

@@ -32,6 +32,16 @@ export function getSalaryForMonth(settings, ym) {
   if (settings.salaryOverrides && Object.prototype.hasOwnProperty.call(settings.salaryOverrides, ym)) {
     return Number(settings.salaryOverrides[ym]) || 0;
   }
+  if (Array.isArray(settings.salaryLines) && settings.salaryLines.length > 0) {
+    const matching = settings.salaryLines
+      .filter((line) => {
+        if (line.startMonth && diffMonths(line.startMonth, ym) < 0) return false;
+        if (line.endMonth && diffMonths(line.endMonth, ym) > 0) return false;
+        return true;
+      })
+      .sort((a, b) => String(b.startMonth || '').localeCompare(String(a.startMonth || '')));
+    return matching.length > 0 ? (Number(matching[0].amount) || 0) : 0;
+  }
   if (settings.salaryStartMonth && diffMonths(settings.salaryStartMonth, ym) < 0) {
     return 0;
   }

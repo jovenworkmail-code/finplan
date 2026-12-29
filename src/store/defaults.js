@@ -22,6 +22,7 @@ export function createEmptyState(activeMonth = '2027-01') {
       salaryStartMonth: '',
       newSalary: 0,
       salaryChangeMonth: '',
+      salaryLines: [],
       salaryOverrides: {},
       paydayDay: 31,
       paydayMode: 'last_workday',

@@ -4,6 +4,7 @@ import { formatIDR, formatPercent, monthLabel, addMonths } from '../engine/forma
 import { Icon } from '../components/Icons.jsx';
 import { BrandIcon } from '../components/BrandIcon.jsx';
 import { Modal } from '../components/Modal.jsx';
+import { ReminderModal } from '../components/ReminderModal.jsx';
 
 export function DebtPage({ state, onUpdate, notify }) {
   const ym = state.activeMonth;
@@ -16,6 +17,7 @@ export function DebtPage({ state, onUpdate, notify }) {
   const restored = computeLimitRestored(state.debts, ym, provFilter);
 
   const [calcOpen, setCalcOpen] = useState(false);
+  const [reminderOpen, setReminderOpen] = useState(false);
   const [calcPrincipal, setCalcPrincipal] = useState('1780000');
   const [calcTenor, setCalcTenor] = useState('1');
   const [calcProvisi, setCalcProvisi] = useState('1');
@@ -199,7 +201,10 @@ export function DebtPage({ state, onUpdate, notify }) {
             <h3 class="section-title">Daftar Pinjaman</h3>
             <div class="muted">Tap item untuk edit tenor, nominal, atau jatuh tempo</div>
           </div>
-          <button type="button" class="link-btn" onClick={openNewDebt}>+ Pinjaman</button>
+          <div class="row" style="gap:4px">
+            <button type="button" class="link-btn muted-link" onClick={() => setReminderOpen(true)}>Reminder</button>
+            <button type="button" class="link-btn" onClick={openNewDebt}>+ Pinjaman</button>
+          </div>
         </div>
         {dash.items.length === 0 ? (
           <div class="muted">Belum ada catatan pinjaman.</div>
@@ -331,6 +336,12 @@ export function DebtPage({ state, onUpdate, notify }) {
           <button type="submit" class="btn primary full">Simpan Pinjaman</button>
         </form>
       </Modal>
+      <ReminderModal
+        open={reminderOpen}
+        state={state}
+        onClose={() => setReminderOpen(false)}
+        notify={notify}
+      />
     </>
   );
 }

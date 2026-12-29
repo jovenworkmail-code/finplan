@@ -2,6 +2,7 @@ import { useState } from 'preact/hooks';
 import { computeMonthSummary, computeYearSummary } from '../engine/cashflow.js';
 import { computeDebtDashboard } from '../engine/debt.js';
 import { simulateGoalScenarios } from '../engine/invest.js';
+import { getUpcomingReminders } from '../engine/reminders.js';
 import {
   formatIDR,
   formatCompactIDR,
@@ -13,6 +14,7 @@ import {
 import { Icon } from '../components/Icons.jsx';
 import { BrandIcon } from '../components/BrandIcon.jsx';
 import { Modal } from '../components/Modal.jsx';
+import { ReminderModal } from '../components/ReminderModal.jsx';
 import { useDragTick } from '../components/useDragTick.js';
 
 export function HomePage({ state, onUpdate, onNavigate, notify }) {
@@ -70,6 +72,7 @@ export function HomePage({ state, onUpdate, onNavigate, notify }) {
   const [txNote, setTxNote] = useState('');
 
   const [presetModal, setPresetModal] = useState(false);
+  const [reminderOpen, setReminderOpen] = useState(false);
   const [pName, setPName] = useState('');
   const [pAmt, setPAmt] = useState('');
   const [pCat, setPCat] = useState((state.categories && state.categories[0]) || 'Di Luar Rencana');
@@ -184,6 +187,7 @@ export function HomePage({ state, onUpdate, onNavigate, notify }) {
     ? summary.unplannedTotal / summary.discretionaryAllowance
     : 0;
   const freeOverLimit = summary.unplannedTotal > summary.discretionaryAllowance && summary.discretionaryAllowance > 0;
+  const upcomingReminders = getUpcomingReminders(state);
 
   return (
     <>
@@ -235,6 +239,35 @@ export function HomePage({ state, onUpdate, onNavigate, notify }) {
           </div>
         </div>
       </div>
+
+      {upcomingReminders.length > 0 && (
+        <div class="card">
+          <div class="section-head" style="margin-bottom:8px">
+            <h3 class="section-title">Pengingat Jatuh Tempo</h3>
+            <button type="button" class="link-btn" onClick={() => setReminderOpen(true)}>Google Calendar</button>
+          </div>
+          <div class="list">
+            {upcomingReminders.slice(0, 2).map((rem) => (
+              <div key={rem.dateIso} class="list-item" style="cursor:pointer" onClick={() => onNavigate('monthly')}>
+                <div class="item-body">
+                  <div class="item-title">
+                    Tgl {rem.day} {monthLabel(rem.ym)} · {rem.count} tagihan
+                  </div>
+                  <div class="item-sub">
+                    {rem.items.slice(0, 3).map((x) => x.name).join(', ')}{rem.count > 3 ? `, +${rem.count - 3} lainnya` : ''}
+                  </div>
+                </div>
+                <div class="item-right">
+                  <div class="item-amt">{formatIDR(rem.totalAmount, hidden)}</div>
+                  <span class={`pill ${rem.daysLeft <= 1 ? 'red' : 'amber'}`} style="margin-top:3px">
+                    {rem.badge}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div class="card">
         <div class="section-head">
@@ -487,6 +520,12 @@ export function HomePage({ state, onUpdate, onNavigate, notify }) {
           <button type="submit" class="btn primary full">Simpan Preset</button>
         </form>
       </Modal>
+      <ReminderModal
+        open={reminderOpen}
+        state={state}
+        onClose={() => setReminderOpen(false)}
+        notify={notify}
+      />
     </>
   );
 }
