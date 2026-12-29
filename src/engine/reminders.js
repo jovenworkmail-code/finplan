@@ -18,7 +18,7 @@ function nextDayIso(dateIso) {
 function icsEscape(text) {
   return String(text ?? '')
     .replace(/\\/g, '\\\\')
-    .replace(/\r?\n/g, '\\n')
+    .replace(/\r\n|\r|\n/g, '\\n')
     .replace(/,/g, '\\,')
     .replace(/;/g, '\\;');
 }
@@ -40,7 +40,7 @@ export function groupDueBillsByDate(state, ymList, options = {}) {
       if (!byDate.has(dateIso)) {
         byDate.set(dateIso, { dateIso, ym, day, items: [] });
       }
-      byDate.get(dateIso).items.push(exp);
+      byDate.get(dateIso).items.push(unpaidOnly ? { ...exp, amount: exp.remainingBudget } : exp);
     }
   }
 
@@ -148,7 +148,21 @@ export function buildGroupedIcs(groups) {
   }
 
   lines.push('END:VCALENDAR');
-  return lines.join('\r\n');
+  const encoder = new TextEncoder();
+  return lines.map((line) => {
+    let result = '';
+    let bytes = 0;
+    for (const char of line) {
+      const size = encoder.encode(char).length;
+      if (bytes + size > 75) {
+        result += '\r\n ';
+        bytes = 1;
+      }
+      result += char;
+      bytes += size;
+    }
+    return result;
+  }).join('\r\n') + '\r\n';
 }
 
 export function getReminderGroupsForScope(state, scope = 'month', includeLiving = false) {

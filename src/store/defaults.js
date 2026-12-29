@@ -1,6 +1,6 @@
 import { DEFAULT_SCENARIOS } from '../engine/invest.js';
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 export const DEFAULT_EXTRA_CATEGORIES = [
   'Di Luar Rencana',
@@ -42,6 +42,7 @@ export function createEmptyState(activeMonth = '2027-01') {
       { id: 'preset-kopi', name: 'Jajan / Kopi', amount: 20000, category: 'Biaya Hidup', icon: 'coffee' },
       { id: 'preset-laundry', name: 'Laundry', amount: 30000, category: 'Biaya Hidup', icon: 'wash' }
     ],
+    payLaterPlatforms: [],
     recurring: [],
     debts: [],
     months: {},

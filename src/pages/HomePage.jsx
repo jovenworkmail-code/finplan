@@ -1,3 +1,5 @@
+import { setPayLaterPaid } from '../engine/paylater.js';
+import { PayLaterForecast } from '../components/PayLater.jsx';
 import { useState } from 'preact/hooks';
 import { computeMonthSummary, computeYearSummary } from '../engine/cashflow.js';
 import { computeDebtDashboard } from '../engine/debt.js';
@@ -17,11 +19,11 @@ import { Modal } from '../components/Modal.jsx';
 import { ReminderModal } from '../components/ReminderModal.jsx';
 import { useDragTick } from '../components/useDragTick.js';
 
-export function HomePage({ state, onUpdate, onNavigate, notify }) {
+export function HomePage({ state, onUpdate, onNavigate, onOpenPayLater, notify }) {
   const ym = state.activeMonth;
   const hidden = state.settings.privacyMode;
   const summary = computeMonthSummary(state, ym);
-  const debtDash = computeDebtDashboard(state.debts, ym);
+  const debtDash = computeDebtDashboard(state.debts, ym, state.months);
 
   const { year } = parseYm(ym);
   const yearSummary = computeYearSummary(state, year);
@@ -35,7 +37,7 @@ export function HomePage({ state, onUpdate, onNavigate, notify }) {
     state.settings.paydayMode || 'last_workday'
   );
   const livingRemaining = summary.totalReceivedIncome > 0
-    ? Math.max(0, Math.min(summary.currentCashBalance, summary.hidupTotal - summary.dailyTransactionsTotal))
+    ? Math.max(0, Math.min(summary.currentCashBalance, summary.expenses.filter((e) => e.category === 'Biaya Hidup').reduce((sum, e) => sum + e.remainingBudget, 0)))
     : 0;
   const dailySafe = daysLeft > 0 ? Math.floor(livingRemaining / daysLeft) : livingRemaining;
 
@@ -111,7 +113,7 @@ export function HomePage({ state, onUpdate, onNavigate, notify }) {
         ]
       };
     });
-    notify(`Tercatat: ${name} (${formatIDR(cleanAmt)})`, () => {
+    notify(`Tercatat: ${name} (${formatIDR(cleanAmt, hidden)})`, () => {
       onUpdate((prev) => ({
         ...prev,
         transactions: (prev.transactions || []).filter((t) => t.id !== txId)
@@ -128,9 +130,13 @@ export function HomePage({ state, onUpdate, onNavigate, notify }) {
   };
 
   const setPaid = (entryId, value) => {
+    if (entryId.startsWith('paylater:')) {
+      onUpdate((prev) => setPayLaterPaid(prev, ym, entryId, value));
+      return;
+    }
     onUpdate((prev) => {
       const m = prev.months[ym] || { extraIncomes: [], itemStates: {}, customItems: [], pocketTransfers: {} };
-      const cur = m.itemStates[entryId] || {};
+      const cur = m.itemStates?.[entryId] || {};
       if (Boolean(cur.paid) === Boolean(value)) return prev;
       return {
         ...prev,
@@ -222,6 +228,7 @@ export function HomePage({ state, onUpdate, onNavigate, notify }) {
         )}
       </div>
 
+      <PayLaterForecast state={state} onUpdate={onUpdate} onOpenPayLater={onOpenPayLater} />
       <div class="stat-strip">
         <div class="stat-cell" onClick={() => onNavigate('monthly')}>
           <div class="stat-label">Progres Tagihan</div>

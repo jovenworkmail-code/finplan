@@ -1,3 +1,5 @@
+import { setPayLaterPaid } from '../engine/paylater.js';
+import { PayLaterForecast, PayLaterBillEditor } from '../components/PayLater.jsx';
 import { useState } from 'preact/hooks';
 import { computeMonthSummary, computeYearSummary } from '../engine/cashflow.js';
 import { addMonths, formatIDR, formatCompactIDR, monthLabel, monthShort, parseYm, todayIso } from '../engine/format.js';
@@ -78,7 +80,12 @@ export function MonthlyPage({ state, onUpdate, notify }) {
   const [editIncAmt, setEditIncAmt] = useState('');
   const [reportOpen, setReportOpen] = useState(false);
 
+  const [payLaterEditor, setPayLaterEditor] = useState(null);
   const openExpenseEditor = (exp) => {
+    if (exp.source === 'paylater') {
+      setPayLaterEditor(state.payLaterPlatforms.find((p) => p.id === exp.refId));
+      return;
+    }
     setEditActual(exp);
     setEditScope(exp.source === 'custom' ? 'rule' : 'month');
     setActualVal(exp.actualAmount !== null ? String(exp.actualAmount) : String(exp.plannedAmount));
@@ -251,10 +258,14 @@ export function MonthlyPage({ state, onUpdate, notify }) {
   };
 
   const setPaid = (entryId, value) => {
+    if (entryId.startsWith('paylater:')) {
+      onUpdate((prev) => setPayLaterPaid(prev, ym, entryId, value));
+      return;
+    }
     onUpdate((prev) => {
       const m = prev.months[ym] || { extraIncomes: [], itemStates: {}, customItems: [], pocketTransfers: {} };
-      const cur = m.itemStates[entryId] || {};
-      const nextTransactions = !value
+      const cur = m.itemStates?.[entryId] || {};
+      const nextTransactions = !value && !cur.paid
         ? (prev.transactions || []).filter((t) => !(String(t.date || '').startsWith(ym) && t.budgetEntryId === entryId))
         : prev.transactions;
       return {
@@ -283,7 +294,7 @@ export function MonthlyPage({ state, onUpdate, notify }) {
     const num = Number(actualVal);
     onUpdate((prev) => {
       const m = prev.months[ym] || { extraIncomes: [], itemStates: {}, customItems: [], pocketTransfers: {} };
-      const cur = m.itemStates[editActual.id] || {};
+      const cur = m.itemStates?.[editActual.id] || {};
       return {
         ...prev,
         months: {
@@ -701,6 +712,8 @@ export function MonthlyPage({ state, onUpdate, notify }) {
         </button>
       </div>
 
+      {viewMode === 'month' && <PayLaterForecast state={state} onUpdate={onUpdate} mode="monthly" />}
+      {payLaterEditor && <PayLaterBillEditor state={state} platform={payLaterEditor} ym={ym} onUpdate={onUpdate} notify={notify} onClose={() => setPayLaterEditor(null)} />}
       {viewMode === 'month' ? (
         <>
           <div class="month-bar">

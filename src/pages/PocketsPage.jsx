@@ -1,3 +1,5 @@
+import { computeMonthSummary } from '../engine/cashflow.js';
+import { payLaterBudget } from '../engine/paylater.js';
 import { useState } from 'preact/hooks';
 import { computePockets } from '../engine/pockets.js';
 import { addMonths, formatIDR, formatPercent, monthLabel } from '../engine/format.js';
@@ -9,6 +11,7 @@ export function PocketsPage({ state, onUpdate, notify }) {
   const ym = state.activeMonth;
   const hidden = state.settings.privacyMode;
   const data = computePockets(state, ym);
+  const bills = payLaterBudget(state, computeMonthSummary(state, ym));
 
   const [editModal, setEditModal] = useState(null);
   const [editName, setEditName] = useState('');
@@ -63,24 +66,30 @@ export function PocketsPage({ state, onUpdate, notify }) {
       };
     });
     setAdvanceModal(false);
-    notify(val > 0 ? `Tarik duluan ${formatIDR(val)} aktif (potong bulan depan)` : 'Tarik duluan dibatalkan');
+    notify(val > 0 ? `Tarik duluan ${formatIDR(val, hidden)} aktif (potong bulan depan)` : 'Tarik duluan dibatalkan');
   };
 
   const setTransfer = (pocketId, value) => {
+    const pocket = data.pockets.find((p) => p.id === pocketId);
+    if (value && (!pocket || pocket.amount > data.mainPocketRemaining || data.totalReceivedIncome <= 0)) {
+      notify('Dana diterima belum cukup untuk transfer');
+      return;
+    }
     onUpdate((prev) => {
       const m = prev.months[ym] || { extraIncomes: [], itemStates: {}, customItems: [], pocketTransfers: {} };
       const cur = Boolean(m.pocketTransfers?.[pocketId]);
       if (cur === Boolean(value)) return prev;
+      const current = computePockets(prev, ym);
+      const amount = current.pockets.find((p) => p.id === pocketId)?.amount;
+      if (value && (amount == null || amount > current.mainPocketRemaining || current.totalReceivedIncome <= 0)) return prev;
       return {
         ...prev,
         months: {
           ...prev.months,
           [ym]: {
             ...m,
-            pocketTransfers: {
-              ...(m.pocketTransfers || {}),
-              [pocketId]: Boolean(value)
-            }
+            pocketTransfers: { ...(m.pocketTransfers || {}), [pocketId]: Boolean(value) },
+            pocketTransferAmounts: { ...(m.pocketTransferAmounts || {}), [pocketId]: value ? amount : null }
           }
         }
       };
@@ -150,7 +159,7 @@ export function PocketsPage({ state, onUpdate, notify }) {
     const raw = String(Math.round(amount || 0));
     try {
       await navigator.clipboard.writeText(raw);
-      notify(`Disalin ${formatIDR(amount)} (${name})`);
+      notify(`Disalin ${formatIDR(amount, hidden)} (${name})`);
     } catch {
       notify(`Nominal ${name}: ${raw}`);
     }
@@ -180,6 +189,10 @@ export function PocketsPage({ state, onUpdate, notify }) {
         </button>
       </div>
 
+      {state.payLaterPlatforms?.length > 0 && <div class="card pl-stack">
+        <div class="row-between"><strong>Cadangan PayLater</strong><b>{formatIDR(bills.reserve, hidden)}</b></div>
+        <div class="muted">Belum dicadangkan {formatIDR(bills.uncovered, hidden)} · Ubah di Utang, tab PayLater.</div>
+      </div>}
       <div class="card card-hero">
         <div class="row-between">
           <span class="hero-label">Sisa di Kantong Utama</span>
@@ -222,6 +235,8 @@ export function PocketsPage({ state, onUpdate, notify }) {
               <button
                 type="button"
                 class={`check-btn ${p.transferred ? 'checked' : ''}`}
+                aria-label={`Transfer ${p.name}`}
+                aria-pressed={p.transferred}
                 {...pocketDrag.bindCheck(p.id, p.transferred)}
               >
                 {p.transferred && <Icon name="check" size={14} />}

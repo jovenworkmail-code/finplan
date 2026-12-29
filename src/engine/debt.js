@@ -6,7 +6,9 @@ export function getDebtInstallmentForMonth(debt, ym) {
     return null;
   }
   const installmentNumber = offset + 1;
-  const principalPerMonth = debt.principal > 0 ? Math.round(debt.principal / debt.tenor) : 0;
+  const principalPerMonth = debt.principal > 0
+    ? Math.round(debt.principal * (offset + 1) / debt.tenor) - Math.round(debt.principal * offset / debt.tenor)
+    : 0;
   const amount = Number(debt.monthlyInstallment) || 0;
   return {
     debtId: debt.id,
@@ -21,7 +23,7 @@ export function getDebtInstallmentForMonth(debt, ym) {
   };
 }
 
-export function computeDebtDashboard(debts, referenceYm) {
+export function computeDebtDashboard(debts, referenceYm, months) {
   let latestEndMonth = null;
   let totalRemainingAll = 0;
   let totalOriginalAll = 0;
@@ -33,7 +35,13 @@ export function computeDebtDashboard(debts, referenceYm) {
       latestEndMonth = endMonth;
     }
     const elapsed = Math.max(0, Math.min(debt.tenor, diffMonths(debt.startMonth, referenceYm)));
-    const paidInstallments = typeof debt.paidCount === 'number' ? debt.paidCount : elapsed;
+    const historicalPaid = Math.min(debt.tenor, Math.max(0,
+      typeof debt.paidCount === 'number' ? debt.paidCount : months ? 0 : elapsed));
+    const paidActual = months ? Object.entries(months).filter(([ym, month]) => {
+      const offset = diffMonths(debt.startMonth, ym);
+      return offset >= historicalPaid && offset < debt.tenor && month.itemStates?.[`debt:${debt.id}`]?.paid;
+    }).length : 0;
+    const paidInstallments = Math.min(debt.tenor, historicalPaid + paidActual);
     const remainingInstallments = Math.max(0, debt.tenor - paidInstallments);
     const totalContract = debt.monthlyInstallment * debt.tenor;
     const paidAmount = debt.monthlyInstallment * paidInstallments;

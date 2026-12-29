@@ -5,6 +5,7 @@ export function computePockets(state, ym) {
   const pocketConfig = state.pockets || [];
   const monthRecord = (state.months && state.months[ym]) || {};
   const transferStates = monthRecord.pocketTransfers || {};
+  const transferAmounts = monthRecord.pocketTransferAmounts || {};
 
   const activeGoal = (state.goals && state.goals[0]) || { mmAllocation: 0.7 };
   const mmPct = Number(activeGoal.mmAllocation ?? 0.7);
@@ -57,13 +58,14 @@ export function computePockets(state, ym) {
       ...p,
       amount,
       transferred,
+      transferredAmount: transferred ? (transferAmounts[p.id] ?? amount) : 0,
       extra
     };
   });
 
   const totalAllocated = pockets.reduce((sum, p) => sum + p.amount, 0);
-  const totalTransferred = pockets.filter((p) => p.transferred).reduce((sum, p) => sum + p.amount, 0);
-  const mainPocketRemaining = summary.totalReceivedIncome - totalTransferred;
+  const totalTransferred = pockets.reduce((sum, p) => sum + p.transferredAmount, 0);
+  const mainPocketRemaining = summary.totalReceivedIncome === 0 ? 0 : summary.totalReceivedIncome - totalTransferred;
   const unallocated = summary.totalIncome - totalAllocated;
 
   return {

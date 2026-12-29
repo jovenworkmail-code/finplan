@@ -1,0 +1,180 @@
+import { describe, expect, it, vi, afterEach } from 'vitest';
+import { createEmptyState, createDemoState } from '../src/store/defaults.js';
+import { loadAppState, normalizeState, parseBackup, saveAppState } from '../src/store/db.js';
+import { computeMonthSummary, computeYearSummary, getSalaryForMonth } from '../src/engine/cashflow.js';
+import { buildGroupedIcs, groupDueBillsByDate } from '../src/engine/reminders.js';
+import { computeDebtDashboard } from '../src/engine/debt.js';
+import { activePlatforms, checkoutBudget, payLaterBudget, projectCash, setPayLaterPaid, updatePayLaterBill } from '../src/engine/paylater.js';
+
+const feb = '2027-02';
+const mar = '2027-03';
+const apr = '2027-04';
+const id = 'pl-shopee';
+const key = 'paylater:pl-shopee';
+const make = () => ({
+  ...createEmptyState(feb),
+  payLaterPlatforms: [{ id, name: 'SPayLater', dueDay: 5, startMonth: feb }]
+});
+const setBill = (state, ym, amount) => updatePayLaterBill(state, id, ym, amount);
+const summary = (state, ym = feb) => computeMonthSummary(state, ym);
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+describe('PayLater bulanan', () => {
+  it('mengganti satu total tanpa membuat transaksi atau cicilan ganda', () => {
+    const initial = setBill(make(), feb, 500);
+    expect(setBill(initial, feb, 500)).toBe(initial);
+    const updated = setBill(initial, feb, 750);
+    expect(summary(updated).totalExpense).toBe(750);
+    expect(summary(updated).expenses[0].id).toBe(key);
+    expect(updated.transactions).toEqual([]);
+    expect(updated.months[feb].payLaterBills[id].revisions[0].totalIdr).toBe(500);
+  });
+
+  it('membedakan data kosong dan tagihan nol', () => {
+    const state = make();
+    expect(payLaterBudget(state, summary(state)).missing).toHaveLength(1);
+    const zero = setBill(state, feb, 0);
+    expect(payLaterBudget(zero, summary(zero)).missing).toEqual([]);
+    expect(groupDueBillsByDate(zero, [feb])).toEqual([]);
+  });
+
+  it('mencatat pembayaran lintas bulan dan selisih revisi sekali', () => {
+    let state = setBill(make(), feb, 500);
+    state.months[feb].payLaterReserve = 750;
+    state = setPayLaterPaid(state, feb, key, true, '2027-03-01');
+    expect(summary(state).paidBillsTotal).toBe(0);
+    expect(summary(state, mar).paidBillsTotal).toBe(500);
+    expect(state.months[feb].payLaterReserve).toBe(250);
+    expect(() => setBill(state, feb, 450)).toThrow();
+    state = setBill(state, feb, 750);
+    expect(summary(state).unpaidBillsTotal).toBe(250);
+    state = setPayLaterPaid(state, feb, key, true, '2027-03-02');
+    expect(summary(state, mar).paidBillsTotal).toBe(750);
+    expect(setPayLaterPaid(state, feb, key, true, '2027-03-02')).toBe(state);
+    state = setPayLaterPaid(state, feb, key, false);
+    expect(summary(state, mar).paidBillsTotal).toBe(500);
+    expect(summary(state).unpaidBillsTotal).toBe(250);
+    expect(state.months[feb].payLaterReserve).toBe(250);
+  });
+
+  it('mengganti pos lama hanya saat ada total terkonfirmasi', () => {
+    const state = make();
+    state.payLaterPlatforms[0].legacyLinks = [{ source: 'rec', id: 'old', from: feb }];
+    state.recurring = [{ id: 'old', name: 'SPayLater lama', amount: 550 }];
+    expect(summary(state).totalExpense).toBe(550);
+    const next = setBill(state, feb, 500);
+    expect(summary(next).totalExpense).toBe(500);
+    expect(summary(next, mar).totalExpense).toBe(550);
+    expect(summary(next, '2027-01').totalExpense).toBe(550);
+  });
+
+  it('mempertahankan histori platform yang sudah diarsipkan', () => {
+    const state = setBill(make(), feb, 500);
+    state.payLaterPlatforms[0].endMonth = feb;
+    expect(activePlatforms(state, mar)).toEqual([]);
+    expect(summary(state).totalExpense).toBe(500);
+  });
+
+  it('menggabungkan pembayaran tersisa dan tiga alarm pada tanggal yang sama', () => {
+    let state = setBill(make(), feb, 300);
+    state = setPayLaterPaid(state, feb, key, true, '2027-02-01');
+    state = setBill(state, feb, 500);
+    state.recurring = [{ id: 'service', name: 'Tagihan', amount: 50, dueDay: 5 }];
+    const groups = groupDueBillsByDate(state, [feb], { unpaidOnly: true });
+    expect(groups[0].totalAmount).toBe(250);
+    expect(groups).toHaveLength(1);
+    expect(buildGroupedIcs(groups).match(/TRIGGER:-P[731]D/g)).toHaveLength(3);
+  });
+});
+
+describe('Proyeksi dan regresi kas', () => {
+  it('membatasi 3x pada bulan dengan ruang terkecil dan menghitung beban tanpa mutasi', () => {
+    let state = make();
+    Object.assign(state.settings, { baseSalary: 6000, payLaterLimit: 1500, payLaterProtected: 1000 });
+    state.recurring = [{ id: 'needs', amount: 3500, overrides: { [apr]: 4200 } }];
+    for (const [month, value] of [[feb, 1050], [mar, 800], [apr, 600]]) state = setBill(state, month, value);
+    const budgets = [feb, mar, apr].map((ym) => payLaterBudget(state, summary(state, ym)));
+    const before = JSON.stringify(state);
+    const result = checkoutBudget(budgets, feb, 3, { complete: false, timeline: [], minimum: { balance: 0 } }, 160);
+    expect(budgets.map((b) => b.room)).toEqual([450, 700, 200]);
+    expect(result.capacity).toBe(200);
+    expect(result.remaining.map((b) => b.room)).toEqual([290, 540, 40]);
+    expect(result.total).toBe(480);
+    expect(result.verified).toBe(false);
+    expect(JSON.stringify(state)).toBe(before);
+  });
+
+  it('menemukan defisit sebelum gaji walau masih muat di anggaran', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2027, 0, 31, 12));
+    let state = make();
+    Object.assign(state.settings, { baseSalary: 6000, payLaterCashFloor: 0 });
+    for (const month of [feb, mar, apr]) state = setBill(state, month, 500);
+    const summaries = [feb, mar, apr, '2027-05'].map((ym) => summary(state, ym));
+    const cash = projectCash(state, summaries, { date: '2027-01-31', amount: 600 }, feb, 1);
+    const budgets = summaries.slice(0, 3).map((item) => payLaterBudget(state, item));
+    const option = checkoutBudget(budgets, feb, 1, cash, 150);
+    expect(option.verified).toBe(true);
+    expect(option.capacity).toBe(100);
+    expect(option.cashShortfall).toEqual({ date: '2027-02-05', balance: -50 });
+  });
+
+  it('meneruskan carry-over lintas tahun tanpa menghitungnya sebagai gaji baru', () => {
+    const state = make();
+    Object.assign(state.settings, { baseSalary: 1000, salaryStartMonth: '2027-01', carryoverEnabled: true });
+    expect(computeYearSummary(state, 2027).totals.totalRemainder).toBe(12000);
+    const next = summary(state, '2028-01');
+    expect(next.projectedRemainder).toBe(13000);
+    expect(next.currentCashBalance).toBe(0);
+    expect(next.savingsAllocation).toBe(800);
+  });
+
+  it('tetap membebankan transaksi ketika envelope asal hilang', () => {
+    const state = make();
+    state.transactions = [{ id: 't', date: '2027-02-01', amount: 120, budgetEntryId: 'rec:deleted' }];
+    expect(summary(state).unplannedTotal).toBe(120);
+    expect(summary(state).currentCashBalance).toBe(-120);
+  });
+
+  it('menggunakan pembayaran aktual tanpa mengulang histori paidCount', () => {
+    const debt = { id: 'd', tenor: 3, monthlyInstallment: 100, startMonth: feb, paidCount: 1 };
+    const months = { [feb]: { itemStates: { 'debt:d': { paid: true } } }, [mar]: { itemStates: { 'debt:d': { paid: true } } } };
+    expect(computeDebtDashboard([debt], mar, months).totalRemainingAll).toBe(100);
+  });
+});
+
+describe('Backup dan penyimpanan', () => {
+  it('menolak file kosong, versi asing dan record rusak sebelum migrasi', () => {
+    expect(() => parseBackup('{}')).toThrow();
+    expect(() => parseBackup(JSON.stringify({ ...make(), schemaVersion: 90 }))).toThrow();
+    expect(() => parseBackup(JSON.stringify({ ...make(), transactions: [null] }))).toThrow();
+    const state = setBill(make(), feb, 50);
+    state.months[feb].payLaterBills[id].totalIdr = -1;
+    expect(() => parseBackup(JSON.stringify(state))).toThrow();
+  });
+
+  it('migrasi backup lama idempoten dan gaji yang sengaja dihapus tidak muncul lagi', () => {
+    const source = createDemoState();
+    source.schemaVersion = 1;
+    const migrated = parseBackup(JSON.stringify(source));
+    const again = parseBackup(JSON.stringify(migrated));
+    expect(again).toEqual(migrated);
+    migrated.settings.salaryLines = [];
+    expect(getSalaryForMonth(normalizeState(migrated).settings, feb)).toBe(0);
+  });
+
+  it('memulihkan state fallback dan melaporkan kegagalan kedua penyimpanan', async () => {
+    let saved = null;
+    vi.stubGlobal('indexedDB', undefined);
+    vi.stubGlobal('localStorage', { setItem: (_, value) => { saved = value; }, getItem: () => saved });
+    expect(await saveAppState(setBill(make(), feb, 500))).toBe(true);
+    expect(summary(await loadAppState()).totalExpense).toBe(500);
+    vi.stubGlobal('localStorage', { getItem: () => saved, setItem: () => { throw new Error('quota'); } });
+    expect(await saveAppState(make())).toBe(false);
+    expect(summary(await loadAppState()).totalExpense).toBe(500);
+  });
+});

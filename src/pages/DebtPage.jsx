@@ -1,3 +1,4 @@
+import { PayLaterCenter } from '../components/PayLater.jsx';
 import { useState } from 'preact/hooks';
 import { computeDebtDashboard, computeLimitRestored, simulateNewLoan } from '../engine/debt.js';
 import { formatIDR, formatPercent, monthLabel, addMonths } from '../engine/format.js';
@@ -6,10 +7,16 @@ import { BrandIcon, IconPicker } from '../components/BrandIcon.jsx';
 import { Modal } from '../components/Modal.jsx';
 import { ReminderModal } from '../components/ReminderModal.jsx';
 
-export function DebtPage({ state, onUpdate, notify }) {
+export function DebtPage({ state, initialPanel, onUpdate, notify }) {
   const ym = state.activeMonth;
   const hidden = state.settings.privacyMode;
-  const dash = computeDebtDashboard(state.debts, ym);
+  const [panel, setPanel] = useState(initialPanel || state.payLaterPlatforms?.length ? 'paylater' : 'loan');
+  const dash = computeDebtDashboard(state.debts, ym, state.months);
+  const cashLoans = state.debts.filter((d) => d.debtKind === 'cashLoan');
+  const unknown = state.debts.filter((d) => !d.debtKind || d.debtKind === 'unclassified').length;
+  const cashDash = computeDebtDashboard(cashLoans, ym, state.months);
+  const completedMonthly = cashDash.items.filter((item) => item.remainingInstallments === 0)
+    .reduce((total, item) => total + item.monthlyInstallment, 0);
 
   const providers = Array.from(new Set((state.debts || []).map((d) => d.provider || 'Lainnya')));
   const defaultProv = providers.includes('GoPay Pinjam') ? 'GoPay Pinjam' : '';
@@ -45,6 +52,7 @@ export function DebtPage({ state, onUpdate, notify }) {
   const [dTenor, setDTenor] = useState('3');
   const [dStart, setDStart] = useState(ym);
   const [dDue, setDDue] = useState('1');
+  const [dKind, setDKind] = useState('cashLoan');
   const [dIcon, setDIcon] = useState('');
 
   const openNewDebt = () => {
@@ -57,6 +65,7 @@ export function DebtPage({ state, onUpdate, notify }) {
     setDStart(ym);
     setDDue('1');
     setDIcon('');
+    setDKind('cashLoan');
     setAddModal(true);
   };
 
@@ -70,6 +79,7 @@ export function DebtPage({ state, onUpdate, notify }) {
     setDStart(d.startMonth || ym);
     setDDue(String(d.dueDay || 1));
     setDIcon(d.icon || '');
+    setDKind(d.debtKind || 'unclassified');
     setAddModal(true);
   };
 
@@ -86,6 +96,7 @@ export function DebtPage({ state, onUpdate, notify }) {
       tenor,
       startMonth: dStart.trim() || ym,
       dueDay: Math.max(1, Math.min(31, Number(dDue) || 1)),
+      debtKind: dKind,
       icon: dIcon || ''
     };
     if (editingDebtId) {
@@ -133,9 +144,25 @@ export function DebtPage({ state, onUpdate, notify }) {
 
   return (
     <>
+      <div class="seg-control" aria-label="Jenis kewajiban">
+        <button class={`seg-btn ${panel === 'paylater' ? 'active' : ''}`} onClick={() => setPanel('paylater')}>PayLater</button>
+        <button class={`seg-btn ${panel === 'loan' ? 'active' : ''}`} onClick={() => setPanel('loan')}>Pinjaman</button>
+      </div>
+      {panel === 'paylater' ? <PayLaterCenter state={state} initialMonth={initialPanel?.month} onUpdate={onUpdate} notify={notify} /> : <>
+      <div class="card pl-stack">
+        <h3 class="section-title">Bebas pinjaman tunai</h3>
+        {unknown > 0 && <div class="muted">{unknown} catatan lama perlu ditinjau. Atur jenisnya di daftar pinjaman.</div>}
+        {cashLoans.length > 0 && <div class="row-between"><span>Sisa pinjaman tunai</span><strong>{formatIDR(cashDash.totalRemainingAll, hidden)}</strong></div>}
+        {cashLoans.length > 0 && completedMonthly > 0 && <div class="muted">
+          Cicilan tunai yang sudah lunas sebelumnya membebani {formatIDR(completedMonthly, hidden)} per bulan.
+          Atur alokasi tabungan pada pengaturan kapasitas di Beranda.
+        </div>}
+        {unknown === 0 && cashDash.totalRemainingAll === 0 ? <div class="pill green">Tidak ada kewajiban pinjaman tunai</div> :
+          cashDash.debtFreeMonth && <div class="muted">Jadwal selesai {monthLabel(cashDash.debtFreeMonth)}. Status lunas mengikuti pembayaran aktual.</div>}
+      </div>
       <div class="card card-hero">
         <div class="row-between">
-          <span class="hero-label">Target Bebas Utang (Rp0)</span>
+          <span class="hero-label">Target selesai kontrak tercatat</span>
           <span class="pill green">{Math.round(dash.progressPct * 100)}% terbayar</span>
         </div>
         <div class="hero-amount">
@@ -310,6 +337,13 @@ export function DebtPage({ state, onUpdate, notify }) {
             <input class="input" value={dName} onInput={(e) => setDName(e.target.value)} placeholder="Contoh: GoPay Pinjam 1" required />
           </div>
           <div class="field">
+            <label>Jenis kewajiban<select class="select" value={dKind} onChange={(e) => setDKind(e.target.value)}>
+              <option value="unclassified">Belum diklasifikasi</option>
+              <option value="cashLoan">Pinjaman tunai</option>
+              <option value="payLaterLegacy">PayLater / Cicilan lama</option>
+            </select></label>
+          </div>
+          <div class="field">
             <label>Provider</label>
             <input class="input" value={dProv} onInput={(e) => setDProv(e.target.value)} placeholder="GoPay Pinjam / Kredivo / Teman" />
           </div>
@@ -341,6 +375,7 @@ export function DebtPage({ state, onUpdate, notify }) {
           <button type="submit" class="btn primary full">Simpan Pinjaman</button>
         </form>
       </Modal>
+      </>}
       <ReminderModal
         open={reminderOpen}
         state={state}

@@ -1670,3 +1670,88 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+.pl-stack {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.pl-stack label {
+  min-width: 0;
+}
+
+.pl-stack label .input {
+  margin-top: 4px;
+}
+
+.pl-stack details > :not(summary) {
+  margin-top: 10px;
+}
+
+.pl-stack summary {
+  min-height: 44px;
+  cursor: pointer;
+  padding-block: 11px;
+  font-weight: 650;
+}
+
+.pl-platform {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+}
+
+.pl-platform-main, .pl-event {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  text-align: left;
+  gap: 8px;
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.pl-platform-main span:last-child, .pl-event span:last-child {
+  text-align: right;
+}
+
+.pl-platform .btn, .pl-stack .btn, .pl-stack .link-btn {
+  min-height: 44px;
+}
+
+.pl-event {
+  padding-block: 7px;
+  border-bottom: 1px solid var(--border);
+}
+
+.pl-event small {
+  display: block;
+  color: var(--text-muted);
+}
+
+.pl-progress {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--primary);
+}
+
+.pl-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.pl-table th, .pl-table td {
+  border-bottom: 1px solid var(--border);
+  padding: 8px 4px;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.pl-table th:first-child {
+  text-align: left;
+}
+
+@media (max-width: 600px) {
+  .input, .select { font-size: 16px; }
+}

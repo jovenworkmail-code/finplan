@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'preact/hooks';
-import { loadAppState, saveAppState, normalizeState, ensurePersistentStorage } from './store/db.js';
+import { FALLBACK_KEY, loadAppState, saveAppState, parseBackup, normalizeState, saveRecoverySnapshot, ensurePersistentStorage } from './store/db.js';
 import { createDemoState, createEmptyState } from './store/defaults.js';
 import { shareOrBackupJson } from './store/export.js';
 import { Icon } from './components/Icons.jsx';
@@ -28,6 +28,11 @@ export function App() {
   const [helpOpen, setHelpOpen] = useState(false);
   const [storageStatus, setStorageStatus] = useState('checking');
   const [updateReady, setUpdateReady] = useState(false);
+  const [debtPanel, setDebtPanel] = useState(null);
+  const [importError, setImportError] = useState('');
+  const [saveStatus, setSaveStatus] = useState('saved');
+  const externalChange = useRef(false);
+  const loadedState = useRef(null);
   const [toast, setToast] = useState(null);
   const toastTimerRef = useRef(null);
   const importRef = useRef(null);
@@ -79,6 +84,7 @@ export function App() {
 
   useEffect(() => {
     loadAppState().then((loaded) => {
+      loadedState.current = loaded;
       setState(loaded);
       if (!loaded.settings.pinEnabled) {
         setUnlocked(true);
@@ -86,14 +92,31 @@ export function App() {
     });
     ensurePersistentStorage().then(setStorageStatus);
     const onSwUpdate = () => setUpdateReady(true);
+    const onExternalSave = (event) => {
+      if (event.key !== FALLBACK_KEY) return;
+      externalChange.current = true;
+      setSaveStatus('conflict');
+    };
     window.addEventListener('finplan-sw-update', onSwUpdate);
-    return () => window.removeEventListener('finplan-sw-update', onSwUpdate);
+    window.addEventListener('storage', onExternalSave);
+    return () => {
+      window.removeEventListener('finplan-sw-update', onSwUpdate);
+      window.removeEventListener('storage', onExternalSave);
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
   }, []);
 
   useEffect(() => {
-    if (!state) return;
+    if (!state || externalChange.current) return;
     document.documentElement.setAttribute('data-theme', state.settings.theme || 'dark');
-    saveAppState(state);
+    if (state === loadedState.current) return;
+    let active = true;
+    setSaveStatus('saving');
+    saveAppState(state).then(
+      (saved) => { if (active && !externalChange.current) setSaveStatus(saved ? 'saved' : 'error'); },
+      () => { if (active && !externalChange.current) setSaveStatus('error'); }
+    );
+    return () => { active = false; };
   }, [state]);
 
   useEffect(() => {
@@ -109,10 +132,19 @@ export function App() {
   };
 
   const updateState = (updater) => {
+    if (externalChange.current) {
+      notify('Data berubah di tab lain. Muat ulang sebelum mengedit.');
+      return;
+    }
     setState((prev) => (prev ? updater(prev) : prev));
   };
 
-  const replaceState = (next) => {
+  const replaceState = (next, options = {}) => {
+    if (externalChange.current) throw new Error('Data berubah di tab lain. Muat ulang sebelum mengimpor.');
+    if (state.onboarded && !saveRecoverySnapshot(state) && !options.recovery) {
+      throw new Error('Cadangan pemulihan gagal disimpan. Buat backup sebelum mengganti data.');
+    }
+    setUnlocked(!next.settings?.pinEnabled);
     setState(normalizeState(next));
   };
 
@@ -140,6 +172,7 @@ export function App() {
           </div>
         </div>
         <div class="card btn-stack">
+          {importError && <div role="alert" class="banner-warn">{importError}</div>}
           <button
             type="button"
             class="btn primary full"
@@ -170,11 +203,13 @@ export function App() {
               const file = e.target.files?.[0];
               if (!file) return;
               try {
-                const parsed = JSON.parse(await file.text());
-                replaceState({ ...parsed, onboarded: true });
+                const parsed = parseBackup(await file.text());
+                replaceState(parsed);
                 notify('Data pribadi berhasil di-import');
               } catch {
-                notify('File JSON tidak valid');
+                setImportError('File backup FinPlan tidak valid atau tidak dapat dibaca.');
+              } finally {
+                e.target.value = '';
               }
             }}
           />
@@ -230,12 +265,21 @@ export function App() {
       </header>
 
       <main class="main-content" onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd}>
+        {saveStatus === 'conflict' && <div class="banner-warn" role="alert">
+          <span>Data diperbarui di tab lain. Muat ulang untuk membaca versi terbaru.</span>
+          <button class="btn sm" onClick={() => window.location.reload()}>Muat ulang data</button>
+        </div>}
+        {saveStatus === 'error' && <div class="banner-warn" role="alert">
+          <span>Penyimpanan gagal. Ekspor backup sebelum menutup aplikasi.</span>
+          <button class="btn sm" onClick={() => shareOrBackupJson(state)}>Backup</button>
+        </div>}
         {updateReady && (
           <div class="banner-warn" style="background:var(--primary-bg);color:var(--primary)">
             <span>Versi baru FinPlan sudah siap.</span>
             <button
               type="button"
               class="btn sm primary"
+              disabled={saveStatus !== 'saved'}
               onClick={() => {
                 if (window.__finplanUpdateSW) {
                   window.__finplanUpdateSW();
@@ -271,10 +315,10 @@ export function App() {
         )}
 
         <div key={tab} class={`page-view swipe-${tabDir}`}>
-          {tab === 'home' && <HomePage state={state} onUpdate={updateState} onNavigate={navigateTab} notify={notify} />}
+          {tab === 'home' && <HomePage state={state} onUpdate={updateState} onNavigate={navigateTab} onOpenPayLater={(month) => { setDebtPanel({ month }); navigateTab('debt'); }} notify={notify} />}
           {tab === 'monthly' && <MonthlyPage state={state} onUpdate={updateState} notify={notify} />}
           {tab === 'pockets' && <PocketsPage state={state} onUpdate={updateState} notify={notify} />}
-          {tab === 'debt' && <DebtPage state={state} onUpdate={updateState} notify={notify} />}
+          {tab === 'debt' && <DebtPage state={state} initialPanel={debtPanel} onUpdate={updateState} notify={notify} />}
           {tab === 'target' && <TargetPage state={state} onUpdate={updateState} notify={notify} />}
           {tab === 'settings' && (
             <SettingsPage state={state} onUpdate={updateState} onReplaceState={replaceState} storageStatus={storageStatus} notify={notify} />
@@ -288,7 +332,7 @@ export function App() {
             key={t.id}
             type="button"
             class={`nav-item ${tab === t.id ? 'active' : ''}`}
-            onClick={() => navigateTab(t.id)}
+            onClick={() => { if (t.id === 'debt') setDebtPanel(null); navigateTab(t.id); }}
           >
             <Icon name={t.icon} size={20} />
             <span>{t.label}</span>

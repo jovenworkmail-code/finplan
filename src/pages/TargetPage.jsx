@@ -173,14 +173,16 @@ export function TargetPage({ state, onUpdate, notify }) {
     const nextDone = !curDone;
     onUpdate((prev) => {
       const m = prev.months[targetYm] || { extraIncomes: [], itemStates: {}, customItems: [], pocketTransfers: {} };
-      const delta = nextDone ? amount : -amount;
+      const captured = m.bibitDepositAmount ?? amount;
+      const delta = nextDone ? amount : -captured;
       return {
         ...prev,
         months: {
           ...prev.months,
           [targetYm]: {
             ...m,
-            bibitDeposited: nextDone
+            bibitDeposited: nextDone,
+            bibitDepositAmount: nextDone ? amount : null
           }
         },
         goals: prev.goals.map((g, idx) =>
@@ -190,7 +192,7 @@ export function TargetPage({ state, onUpdate, notify }) {
     });
     notify(
       nextDone
-        ? `Setoran Bibit ${monthLabel(targetYm)} dicatat (+${formatCompactIDR(amount)})`
+        ? `Setoran Bibit ${monthLabel(targetYm)} dicatat (+${formatCompactIDR(amount, hidden)})`
         : `Setoran Bibit ${monthLabel(targetYm)} dibatalkan`
     );
   };

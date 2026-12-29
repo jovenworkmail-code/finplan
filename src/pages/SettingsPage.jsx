@@ -1,6 +1,6 @@
 import { useState, useRef } from 'preact/hooks';
 import { createDemoState, createEmptyState } from '../store/defaults.js';
-import { hashPin, normalizeState } from '../store/db.js';
+import { hashPin, parseBackup, readRecoverySnapshot } from '../store/db.js';
 import { shareOrBackupJson, exportYearCsv, exportYearExcel } from '../store/export.js';
 import { computeMonthSummary } from '../engine/cashflow.js';
 import { parseYm, formatIDR, formatCompactIDR } from '../engine/format.js';
@@ -80,12 +80,12 @@ export function SettingsPage({ state, onUpdate, onReplaceState, storageStatus = 
     if (!file) return;
     try {
       const text = await file.text();
-      const parsed = JSON.parse(text);
-      const next = normalizeState({ ...parsed, onboarded: true });
+      const next = parseBackup(text);
+      if (!confirm(`Pulihkan backup ${next.activeMonth} dengan ${next.transactions.length} transaksi dan ${next.debts.length} catatan utang? Data aktif diganti.`)) return;
       onReplaceState(next);
       notify('Data backup berhasil di-import');
-    } catch {
-      notify('File JSON tidak valid');
+    } catch (error) {
+      notify(error instanceof SyntaxError ? 'File JSON tidak valid' : error.message);
     } finally {
       e.target.value = '';
     }
@@ -93,11 +93,17 @@ export function SettingsPage({ state, onUpdate, onReplaceState, storageStatus = 
 
   const savePin = async (e) => {
     e.preventDefault();
-    if (pinInput.length < 4 || pinInput !== pinConfirm) {
-      notify('PIN minimal 4 digit dan harus cocok');
+    if (!/^\d{4,6}$/.test(pinInput) || pinInput !== pinConfirm) {
+      notify('PIN harus 4 sampai 6 digit dan cocok');
       return;
     }
-    const h = await hashPin(pinInput);
+    let h;
+    try {
+      h = await hashPin(pinInput, true);
+    } catch {
+      notify('PIN memerlukan koneksi lokal yang aman atau HTTPS');
+      return;
+    }
     updateSettings({ pinEnabled: true, pinHash: h });
     setPinInput('');
     setPinConfirm('');
@@ -288,14 +294,14 @@ export function SettingsPage({ state, onUpdate, onReplaceState, storageStatus = 
       ? curLines.map((l) => (l.id === editingSalId ? { ...l, ...payload } : l))
       : [...curLines, { id: `sal-${Date.now()}`, ...payload }];
     nextLines.sort((a, b) => String(a.startMonth || '').localeCompare(String(b.startMonth || '')));
-    updateSettings({ salaryLines: nextLines });
+    updateSettings({ salaryLines: nextLines, salaryLinesMigrated: true });
     setSalModal(false);
     notify(editingSalId ? 'Baris gaji diperbarui' : 'Baris gaji ditambahkan');
   };
 
   const removeSalaryLine = (id) => {
     const nextLines = (state.settings.salaryLines || []).filter((l) => l.id !== id);
-    updateSettings({ salaryLines: nextLines });
+    updateSettings({ salaryLines: nextLines, salaryLinesMigrated: true });
     notify('Baris gaji dihapus');
   };
 
@@ -643,6 +649,12 @@ export function SettingsPage({ state, onUpdate, onReplaceState, storageStatus = 
                   <button type="button" class="btn primary" onClick={handleBackup}>Backup / Share</button>
                   <button type="button" class="btn" onClick={() => fileRef.current?.click()}>Import JSON</button>
                 </div>
+                <button type="button" class="btn full" onClick={() => {
+                  try {
+                    const snapshot = readRecoverySnapshot();
+                    if (confirm('Pulihkan snapshot sebelum penggantian data terakhir?')) onReplaceState(snapshot, { recovery: true });
+                  } catch (error) { notify(error.message); }
+                }}>Pulihkan snapshot lokal</button>
                 <button type="button" class="btn full" style="margin-bottom:8px" onClick={() => setReportOpen(true)}>
                   Generate Report (PDF / Teks / Excel)
                 </button>
@@ -664,8 +676,10 @@ export function SettingsPage({ state, onUpdate, onReplaceState, storageStatus = 
                     type="button"
                     class="btn"
                     onClick={() => {
-                      onReplaceState(createDemoState());
-                      notify('Data contoh dimuat');
+                      try {
+                        onReplaceState(createDemoState());
+                        notify('Data contoh dimuat');
+                      } catch (error) { notify(error.message); }
                     }}
                   >
                     Data Contoh
@@ -675,8 +689,10 @@ export function SettingsPage({ state, onUpdate, onReplaceState, storageStatus = 
                     class="btn danger"
                     onClick={() => {
                       if (confirm('Hapus semua data di perangkat ini dan mulai dari kosong?')) {
-                        onReplaceState({ ...createEmptyState(state.activeMonth), onboarded: true });
-                        notify('Data direset ke kosong');
+                        try {
+                          onReplaceState({ ...createEmptyState(state.activeMonth), onboarded: true });
+                          notify('Data direset ke kosong');
+                        } catch (error) { notify(error.message); }
                       }
                     }}
                   >

@@ -21,7 +21,7 @@ export function exportBackupJson(state) {
     exportedAt: new Date().toISOString()
   };
   const blob = new Blob([JSON.stringify(stamped, null, 2)], { type: 'application/json' });
-  const datePart = new Date().toISOString().slice(0, 10);
+  const datePart = todayIso();
   triggerDownload(blob, `finplan-backup-${datePart}.json`);
 }
 
@@ -30,7 +30,7 @@ export async function shareOrBackupJson(state) {
     ...state,
     exportedAt: new Date().toISOString()
   };
-  const datePart = new Date().toISOString().slice(0, 10);
+  const datePart = todayIso();
   const filename = `finplan-backup-${datePart}.json`;
   const jsonStr = JSON.stringify(stamped, null, 2);
 
@@ -74,13 +74,13 @@ export function buildYearCsv(state, year) {
   for (const m of summary.months) {
     lines.push([
       monthLabel(m.ym),
-      m.totalIncome,
+      m.baseIncome,
       m.debtTotal,
       m.rutinTotal,
       m.hidupTotal,
       m.dailyTransactionsTotal,
       m.totalExpense,
-      m.projectedRemainder,
+      m.baseIncome - m.totalExpense,
       m.discretionaryAllowance,
       m.savingsAllocation,
       m.cumulativeSavings
@@ -134,8 +134,8 @@ export function buildExcelSpreadsheetXml(state, year) {
 
   for (const m of summary.months) {
     const nums = [
-      m.totalIncome, m.debtTotal, m.rutinTotal, m.hidupTotal,
-      m.dailyTransactionsTotal, m.totalExpense, m.projectedRemainder,
+      m.baseIncome, m.debtTotal, m.rutinTotal, m.hidupTotal,
+      m.dailyTransactionsTotal, m.totalExpense, m.baseIncome - m.totalExpense,
       m.discretionaryAllowance, m.savingsAllocation, m.cumulativeSavings
     ];
     rowsXml.push(
@@ -181,7 +181,7 @@ export function exportYearExcel(state, year) {
 export function buildTextReport(state, scope = 'month') {
   const ym = state.activeMonth;
   const { year } = parseYm(ym);
-  const debtDash = computeDebtDashboard(state.debts, ym);
+  const debtDash = computeDebtDashboard(state.debts, ym, state.months);
   const activeGoal = (state.goals && state.goals[0]) || null;
   const yearSummary = computeYearSummary(state, year);
   const goalContribs = yearSummary.months.map((m) => ({ ym: m.ym, amount: m.savingsAllocation }));
@@ -214,7 +214,7 @@ export function buildTextReport(state, scope = 'month') {
     lines.push('REKAP 12 BULAN');
     for (const m of yearSummary.months) {
       lines.push(
-        `${monthLabel(m.ym)} | Masuk ${formatIDR(m.totalIncome)} | Keluar ${formatIDR(m.totalExpense)} | Sisa ${formatIDR(m.projectedRemainder)} | Tabung ${formatIDR(m.savingsAllocation)}`
+        `${monthLabel(m.ym)} | Masuk ${formatIDR(m.baseIncome)} | Keluar ${formatIDR(m.totalExpense)} | Sisa ${formatIDR(m.baseIncome - m.totalExpense)} | Tabung ${formatIDR(m.savingsAllocation)}`
       );
     }
     return lines.join('\n');
@@ -266,7 +266,7 @@ export function buildTextReport(state, scope = 'month') {
 export function buildHtmlReport(state, scope = 'month') {
   const ym = state.activeMonth;
   const { year } = parseYm(ym);
-  const debtDash = computeDebtDashboard(state.debts, ym);
+  const debtDash = computeDebtDashboard(state.debts, ym, state.months);
   const yearSummary = computeYearSummary(state, year);
   const activeGoal = (state.goals && state.goals[0]) || null;
   const goalContribs = yearSummary.months.map((m) => ({ ym: m.ym, amount: m.savingsAllocation }));
@@ -295,12 +295,12 @@ export function buildHtmlReport(state, scope = 'month') {
           ${yearSummary.months.map((m) => `
             <tr>
               <td>${xmlEscape(monthLabel(m.ym))}</td>
-              <td class="num">${xmlEscape(formatIDR(m.totalIncome))}</td>
+              <td class="num">${xmlEscape(formatIDR(m.baseIncome))}</td>
               <td class="num">${xmlEscape(formatIDR(m.debtTotal))}</td>
               <td class="num">${xmlEscape(formatIDR(m.rutinTotal))}</td>
               <td class="num">${xmlEscape(formatIDR(m.hidupTotal))}</td>
               <td class="num">${xmlEscape(formatIDR(m.totalExpense))}</td>
-              <td class="num ${m.projectedRemainder >= 0 ? 'green' : 'red'}">${xmlEscape(formatIDR(m.projectedRemainder))}</td>
+              <td class="num ${m.baseIncome >= m.totalExpense ? 'green' : 'red'}">${xmlEscape(formatIDR(m.baseIncome - m.totalExpense))}</td>
               <td class="num green">${xmlEscape(formatIDR(m.savingsAllocation))}</td>
             </tr>
           `).join('')}
