@@ -98,6 +98,20 @@ export function PocketsPage({ state, onUpdate, notify }) {
     }));
   };
 
+  const copyAmount = async (amount, name) => {
+    const raw = String(Math.round(amount || 0));
+    try {
+      await navigator.clipboard.writeText(raw);
+      notify(`Disalin ${formatIDR(amount)} (${name})`);
+    } catch {
+      notify(`Nominal ${name}: ${raw}`);
+    }
+  };
+
+  const activePockets = data.pockets.filter((p) => p.amount > 0);
+  const donePockets = activePockets.filter((p) => p.transferred).length;
+  const transferPct = activePockets.length > 0 ? Math.round((donePockets / activePockets.length) * 100) : 100;
+
   return (
     <>
       <div class="month-bar">
@@ -133,11 +147,17 @@ export function PocketsPage({ state, onUpdate, notify }) {
             <span class="pill blue">Buffer kas: {formatIDR(data.unallocated, hidden)}</span>
           )}
         </div>
+        <div class="progress-track">
+          <div class="progress-fill" style={`width:${transferPct}%`} />
+        </div>
       </div>
 
       <div class="card">
         <div class="section-head">
-          <h3 class="section-title">Checklist Transfer Hari Gajian</h3>
+          <div>
+            <h3 class="section-title">Checklist Transfer Hari Gajian</h3>
+            <div class="muted">{donePockets}/{activePockets.length} kantong selesai · tap salin untuk Bank Jago</div>
+          </div>
           <button type="button" class="btn sm primary" onClick={() => setAddModal(true)}>+ Kantong</button>
         </div>
         <div class="list">
@@ -173,6 +193,17 @@ export function PocketsPage({ state, onUpdate, notify }) {
                 <div class="item-right">
                   <div class="item-amt">{formatIDR(p.amount, hidden)}</div>
                 </div>
+                {p.amount > 0 && (
+                  <button
+                    type="button"
+                    class="icon-btn"
+                    style="width:28px;height:28px"
+                    aria-label={`Salin nominal ${p.name}`}
+                    onClick={() => copyAmount(p.amount, p.name)}
+                  >
+                    <Icon name="copy" size={14} />
+                  </button>
+                )}
                 {p.role === 'custom' && (
                   <button type="button" class="icon-btn" style="width:28px;height:28px" onClick={() => removeCustomPocket(p.id)}>
                     <Icon name="trash" size={14} />

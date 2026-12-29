@@ -333,6 +333,12 @@ export function TargetPage({ state, onUpdate, notify }) {
                 Sisa: {formatIDR(trip.surplusIdr, hidden)}
               </span>
             </div>
+            <div class="progress-track">
+              <div
+                class="progress-fill"
+                style={`width:${trip.totalEstimatedIdr > 0 ? Math.min(100, Math.round((trip.totalRealizedIdr / trip.totalEstimatedIdr) * 100)) : 0}%`}
+              />
+            </div>
           </div>
 
           <div class="card">

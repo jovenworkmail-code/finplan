@@ -30,7 +30,10 @@ export function App() {
   const swipeRef = useRef(null);
 
   const navigateTab = (nextTab) => {
-    if (nextTab === tab) return;
+    if (nextTab === tab) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
     const fromIdx = TABS.findIndex((t) => t.id === tab);
     const toIdx = TABS.findIndex((t) => t.id === nextTab);
     if (fromIdx >= 0 && toIdx >= 0) {

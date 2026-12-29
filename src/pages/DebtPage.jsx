@@ -14,6 +14,7 @@ export function DebtPage({ state, onUpdate, notify }) {
   const [provFilter, setProvFilter] = useState(defaultProv);
   const restored = computeLimitRestored(state.debts, ym, provFilter);
 
+  const [calcOpen, setCalcOpen] = useState(false);
   const [calcPrincipal, setCalcPrincipal] = useState('1780000');
   const [calcTenor, setCalcTenor] = useState('1');
   const [calcProvisi, setCalcProvisi] = useState('1');
@@ -83,6 +84,7 @@ export function DebtPage({ state, onUpdate, notify }) {
     const r = computeLimitRestored(state.debts, m, '');
     return { ym: m, total: r.totalPayment };
   });
+  const maxTimeline = Math.max(1, ...timelineMonths.map((t) => t.total));
 
   return (
     <>
@@ -107,15 +109,23 @@ export function DebtPage({ state, onUpdate, notify }) {
         <div class="section-head">
           <h3 class="section-title">Timeline Beban Utang (6 Bln)</h3>
         </div>
-        <div class="list">
-          {timelineMonths.map((t) => (
-            <div key={t.ym} class="row-between" style="padding:4px 0;border-bottom:1px solid var(--border)">
-              <span style="font-weight:700">{monthLabel(t.ym)}</span>
-              <span style={`font-weight:800;color:${t.total === 0 ? 'var(--green)' : 'var(--text)'}`}>
-                {t.total === 0 ? 'Rp0 (Bebas Utang)' : formatIDR(t.total, hidden)}
-              </span>
-            </div>
-          ))}
+        <div>
+          {timelineMonths.map((t) => {
+            const pct = t.total > 0 ? Math.max(6, Math.round((t.total / maxTimeline) * 100)) : 0;
+            return (
+              <div key={t.ym} class="timeline-row">
+                <div class="row-between">
+                  <span style="font-weight:700">{monthLabel(t.ym)}</span>
+                  <span style={`font-weight:800;font-variant-numeric:tabular-nums;color:${t.total === 0 ? 'var(--green)' : 'var(--text)'}`}>
+                    {t.total === 0 ? 'Rp0 (Bebas Utang)' : formatIDR(t.total, hidden)}
+                  </span>
+                </div>
+                <div class="timeline-track">
+                  <div class="timeline-bar" style={`width:${pct}%`} />
+                </div>
+              </div>
+            );
+          })}
         </div>
       </div>
 
@@ -180,55 +190,65 @@ export function DebtPage({ state, onUpdate, notify }) {
       </div>
 
       <div class="card">
-        <div class="section-head">
-          <h3 class="section-title">Kalkulator Pinjaman Baru</h3>
-          <span class="pill amber">Cek biaya dulu</span>
-        </div>
-        <div class="grid-2">
-          <div class="field">
-            <label>Pinjaman Pokok (Rp)</label>
-            <input class="input" type="number" inputMode="numeric" value={calcPrincipal} onInput={(e) => setCalcPrincipal(e.target.value)} />
+        <button type="button" class="collapse-btn" onClick={() => setCalcOpen((v) => !v)}>
+          <div>
+            <h3 class="section-title">Kalkulator Pinjaman Baru</h3>
+            <div class="muted">Simulasi biaya provisi, bunga, dan cicilan sebelum tarik dana</div>
           </div>
-          <div class="field">
-            <label>Tenor (Bulan)</label>
-            <input class="input" type="number" min="1" max="36" value={calcTenor} onInput={(e) => setCalcTenor(e.target.value)} />
+          <div class="row">
+            <span class="pill amber">{calcOpen ? 'Tutup' : 'Buka'}</span>
+            <Icon name={calcOpen ? 'chev-up' : 'chev-down'} size={18} />
           </div>
-          <div class="field">
-            <label>Provisi (%)</label>
-            <input class="input" type="number" step="0.01" value={calcProvisi} onInput={(e) => setCalcProvisi(e.target.value)} />
+        </button>
+        {calcOpen && (
+          <div style="margin-top:12px">
+            <div class="grid-2">
+              <div class="field">
+                <label>Pinjaman Pokok (Rp)</label>
+                <input class="input" type="number" inputMode="numeric" value={calcPrincipal} onInput={(e) => setCalcPrincipal(e.target.value)} />
+              </div>
+              <div class="field">
+                <label>Tenor (Bulan)</label>
+                <input class="input" type="number" min="1" max="36" value={calcTenor} onInput={(e) => setCalcTenor(e.target.value)} />
+              </div>
+              <div class="field">
+                <label>Provisi (%)</label>
+                <input class="input" type="number" step="0.01" value={calcProvisi} onInput={(e) => setCalcProvisi(e.target.value)} />
+              </div>
+              <div class="field">
+                <label>Layanan di Muka (%)</label>
+                <input class="input" type="number" step="0.01" value={calcUpfront} onInput={(e) => setCalcUpfront(e.target.value)} />
+              </div>
+              <div class="field">
+                <label>Bunga / Bln (%)</label>
+                <input class="input" type="number" step="0.01" value={calcInterest} onInput={(e) => setCalcInterest(e.target.value)} />
+              </div>
+              <div class="field">
+                <label>Layanan / Bln (%)</label>
+                <input class="input" type="number" step="0.01" value={calcFee} onInput={(e) => setCalcFee(e.target.value)} />
+              </div>
+            </div>
+            <div class="field">
+              <label>PPN / VAT dari Biaya Layanan (%)</label>
+              <input class="input" type="number" step="0.1" value={calcVat} onInput={(e) => setCalcVat(e.target.value)} />
+            </div>
+            <div class="grid-2">
+              <div class="stat-card">
+                <div class="stat-label">Dana Cair Bersih</div>
+                <div class="stat-val blue">{formatIDR(sim.netDisbursed, hidden)}</div>
+                <div class="muted">Potongan awal: {formatIDR(sim.totalUpfrontDeduction, hidden)}</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-label">Cicilan / Bulan</div>
+                <div class="stat-val red">{formatIDR(sim.monthlyInstallment, hidden)}</div>
+                <div class="muted">Total bayar: {formatIDR(sim.totalRepayment, hidden)}</div>
+              </div>
+            </div>
+            <div class="muted" style="margin-top:8px">
+              Total biaya pinjaman: <strong style="color:var(--red)">{formatIDR(sim.totalCost, hidden)}</strong> ({formatPercent(sim.effectiveCostPct)} dari dana cair).
+            </div>
           </div>
-          <div class="field">
-            <label>Layanan di Muka (%)</label>
-            <input class="input" type="number" step="0.01" value={calcUpfront} onInput={(e) => setCalcUpfront(e.target.value)} />
-          </div>
-          <div class="field">
-            <label>Bunga / Bln (%)</label>
-            <input class="input" type="number" step="0.01" value={calcInterest} onInput={(e) => setCalcInterest(e.target.value)} />
-          </div>
-          <div class="field">
-            <label>Layanan / Bln (%)</label>
-            <input class="input" type="number" step="0.01" value={calcFee} onInput={(e) => setCalcFee(e.target.value)} />
-          </div>
-        </div>
-        <div class="field">
-          <label>PPN / VAT dari Biaya Layanan (%)</label>
-          <input class="input" type="number" step="0.1" value={calcVat} onInput={(e) => setCalcVat(e.target.value)} />
-        </div>
-        <div class="grid-2">
-          <div class="stat-card">
-            <div class="stat-label">Dana Cair Bersih</div>
-            <div class="stat-val blue">{formatIDR(sim.netDisbursed, hidden)}</div>
-            <div class="muted">Potongan awal: {formatIDR(sim.totalUpfrontDeduction, hidden)}</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-label">Cicilan / Bulan</div>
-            <div class="stat-val red">{formatIDR(sim.monthlyInstallment, hidden)}</div>
-            <div class="muted">Total bayar: {formatIDR(sim.totalRepayment, hidden)}</div>
-          </div>
-        </div>
-        <div class="muted" style="margin-top:8px">
-          Total biaya pinjaman: <strong style="color:var(--red)">{formatIDR(sim.totalCost, hidden)}</strong> ({formatPercent(sim.effectiveCostPct)} dari dana cair).
-        </div>
+        )}
       </div>
 
       <Modal open={addModal} title="Tambah Pinjaman / Cicilan" onClose={() => setAddModal(false)}>

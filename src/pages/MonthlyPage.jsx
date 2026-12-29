@@ -44,7 +44,11 @@ export function MonthlyPage({ state, onUpdate, notify }) {
 
   const extraCategories = state.categories || ['Di Luar Rencana', 'Lainnya'];
   const allCategories = Array.from(new Set([...BASE_CATEGORIES, ...extraCategories]));
-  const filterCategories = Array.from(new Set(['Semua', ...BASE_CATEGORIES, ...summary.expenses.map((e) => e.category)]));
+  const filterCategories = Array.from(new Set(['Semua', 'Belum Lunas', ...BASE_CATEGORIES, ...summary.expenses.map((e) => e.category)]));
+  const billProgress = summary.totalBillsCount > 0
+    ? Math.round((summary.paidCount / summary.totalBillsCount) * 100)
+    : 0;
+  const quickAmounts = [10000, 25000, 50000, 100000];
 
   const changeMonth = (delta) => {
     onUpdate((prev) => ({ ...prev, activeMonth: addMonths(prev.activeMonth, delta) }));
@@ -305,7 +309,9 @@ export function MonthlyPage({ state, onUpdate, notify }) {
 
   const filteredExpenses = catFilter === 'Semua'
     ? summary.expenses
-    : summary.expenses.filter((e) => e.category === catFilter);
+    : catFilter === 'Belum Lunas'
+      ? summary.expenses.filter((e) => !e.paid)
+      : summary.expenses.filter((e) => e.category === catFilter);
 
   return (
     <>
@@ -396,11 +402,17 @@ export function MonthlyPage({ state, onUpdate, notify }) {
 
           <div class="card">
             <div class="section-head">
-              <h3 class="section-title">Checklist Pengeluaran</h3>
+              <div>
+                <h3 class="section-title">Checklist Pengeluaran</h3>
+                <div class="muted">{summary.paidCount}/{summary.totalBillsCount} lunas ({billProgress}%)</div>
+              </div>
               <div class="row">
                 <button type="button" class="btn sm" onClick={copyCustomToNextMonth}>Berikut →</button>
                 <button type="button" class="btn sm primary" onClick={() => setItemModal(true)}>+ Pos</button>
               </div>
+            </div>
+            <div class="progress-track" style="margin:0 0 10px">
+              <div class="progress-fill" style={`width:${billProgress}%`} />
             </div>
 
             <div class="row pill-scroll" style="padding-bottom:4px;margin-bottom:8px">
@@ -664,6 +676,26 @@ export function MonthlyPage({ state, onUpdate, notify }) {
               <label>Tanggal</label>
               <input class="input" type="date" value={txDate} onInput={(e) => setTxDate(e.target.value)} />
             </div>
+          </div>
+          <div class="field" style="margin-top:-4px">
+            <div class="chip-row">
+              {quickAmounts.map((amt) => (
+                <button
+                  key={amt}
+                  type="button"
+                  class="chip-btn"
+                  onClick={() => setTxAmt(String((Number(txAmt) || 0) + amt))}
+                >
+                  +{formatCompactIDR(amt).replace('Rp', '')}
+                </button>
+              ))}
+              {Number(txAmt) > 0 && (
+                <button type="button" class="chip-btn" onClick={() => setTxAmt('')}>Reset</button>
+              )}
+            </div>
+            {Number(txAmt) > 0 && (
+              <div class="amount-preview">Total: {formatIDR(Number(txAmt))}</div>
+            )}
           </div>
           <div class="field">
             <label>Kategori</label>

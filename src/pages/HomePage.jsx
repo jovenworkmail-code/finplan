@@ -169,6 +169,12 @@ export function HomePage({ state, onUpdate, onNavigate, notify }) {
   const goalProgress = activeGoal && activeGoal.targetAmount > 0
     ? Math.min(100, Math.round((actualGoalBalance / activeGoal.targetAmount) * 100))
     : 0;
+  const billProgress = summary.totalBillsCount > 0
+    ? Math.round((summary.paidCount / summary.totalBillsCount) * 100)
+    : 0;
+  const debtProgress = Math.round((debtDash.progressPct || 0) * 100);
+  const expenseMap = new Map(summary.expenses.map((e) => [e.id, e]));
+  const quickAmounts = [10000, 25000, 50000, 100000];
 
   return (
     <>
@@ -200,17 +206,23 @@ export function HomePage({ state, onUpdate, onNavigate, notify }) {
       </div>
 
       <div class="grid-2">
-        <div class="stat-card" onClick={() => onNavigate('monthly')}>
+        <div class="stat-card" style="cursor:pointer" onClick={() => onNavigate('monthly')}>
           <div class="stat-label">Progres Tagihan</div>
           <div class="stat-val blue">{summary.paidCount} / {summary.totalBillsCount} lunas</div>
           <div class="muted">Belum bayar: {formatCompactIDR(summary.unpaidBillsTotal, hidden)}</div>
+          <div class="mini-progress">
+            <div class="mini-progress-fill" style={`width:${billProgress}%`} />
+          </div>
         </div>
-        <div class="stat-card" onClick={() => onNavigate('debt')}>
+        <div class="stat-card" style="cursor:pointer" onClick={() => onNavigate('debt')}>
           <div class="stat-label">Target Bebas Utang</div>
           <div class="stat-val green">
             {debtDash.debtFreeMonth ? monthLabel(debtDash.debtFreeMonth) : 'Bebas Utang'}
           </div>
           <div class="muted">Sisa: {formatCompactIDR(debtDash.totalRemainingAll, hidden)}</div>
+          <div class="mini-progress">
+            <div class="mini-progress-fill green" style={`width:${debtProgress}%`} />
+          </div>
         </div>
       </div>
 
@@ -232,25 +244,35 @@ export function HomePage({ state, onUpdate, onNavigate, notify }) {
           </div>
         </div>
         <div class="preset-grid">
-          {(state.presets || []).map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              class="preset-btn"
-              onClick={() =>
-                addQuickTx({
-                  name: p.name,
-                  amount: p.amount,
-                  category: p.category || 'Di Luar Rencana',
-                  budgetEntryId: p.budgetEntryId || '',
-                  note: p.budgetEntryId ? 'Potong jatah bulanan' : 'Preset 1-tap'
-                })
-              }
-            >
-              <span class="preset-name">{p.name}</span>
-              <span class="preset-amt">{formatCompactIDR(p.amount, hidden)}</span>
-            </button>
-          ))}
+          {(state.presets || []).map((p) => {
+            const linked = p.budgetEntryId ? expenseMap.get(p.budgetEntryId) : null;
+            return (
+              <button
+                key={p.id}
+                type="button"
+                class="preset-btn"
+                onClick={() =>
+                  addQuickTx({
+                    name: p.name,
+                    amount: p.amount,
+                    category: p.category || 'Di Luar Rencana',
+                    budgetEntryId: p.budgetEntryId || '',
+                    note: p.budgetEntryId ? 'Potong jatah bulanan' : 'Preset 1-tap'
+                  })
+                }
+              >
+                <div class="preset-btn-stack">
+                  <span class="preset-name">{p.name}</span>
+                  {linked && (
+                    <span class={`preset-sub ${linked.paid ? 'done' : ''}`}>
+                      {linked.paid ? 'Lunas' : `Sisa ${formatCompactIDR(linked.remainingBudget, hidden)}`}
+                    </span>
+                  )}
+                </div>
+                <span class="preset-amt">{formatCompactIDR(p.amount, hidden)}</span>
+              </button>
+            );
+          })}
         </div>
         {summary.unplannedTotal > 0 && (
           <div class="muted" style="margin-top:8px">
@@ -362,6 +384,26 @@ export function HomePage({ state, onUpdate, onNavigate, notify }) {
               <label>Tanggal</label>
               <input class="input" type="date" value={txDate} onInput={(e) => setTxDate(e.target.value)} />
             </div>
+          </div>
+          <div class="field" style="margin-top:-4px">
+            <div class="chip-row">
+              {quickAmounts.map((amt) => (
+                <button
+                  key={amt}
+                  type="button"
+                  class="chip-btn"
+                  onClick={() => setTxAmt(String((Number(txAmt) || 0) + amt))}
+                >
+                  +{formatCompactIDR(amt).replace('Rp', '')}
+                </button>
+              ))}
+              {Number(txAmt) > 0 && (
+                <button type="button" class="chip-btn" onClick={() => setTxAmt('')}>Reset</button>
+              )}
+            </div>
+            {Number(txAmt) > 0 && (
+              <div class="amount-preview">Total: {formatIDR(Number(txAmt))}</div>
+            )}
           </div>
           <div class="field">
             <label>Kategori</label>
