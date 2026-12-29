@@ -10,11 +10,22 @@ import { useDragTick } from '../components/useDragTick.js';
 
 const BASE_CATEGORIES = ['Utang & Cicilan', 'Rutin Wajib', 'Biaya Hidup'];
 
+const CATEGORY_META = {
+  'Utang & Cicilan': { label: 'Utang & Cicilan', color: 'var(--red)' },
+  'Rutin Wajib': { label: 'Rutin Wajib (Primer)', color: 'var(--amber)' },
+  'Biaya Hidup': { label: 'Biaya Hidup', color: 'var(--green)' }
+};
+
+function getCategoryMeta(cat) {
+  return CATEGORY_META[cat] || { label: cat || 'Lainnya', color: 'var(--purple)' };
+}
+
 export function MonthlyPage({ state, onUpdate, notify }) {
   const ym = state.activeMonth;
   const hidden = state.settings.privacyMode;
   const [viewMode, setViewMode] = useState('month');
   const [catFilter, setCatFilter] = useState('Semua');
+  const [grouped, setGrouped] = useState(true);
 
   const [incomeModal, setIncomeModal] = useState(false);
   const [incName, setIncName] = useState('');
@@ -315,6 +326,80 @@ export function MonthlyPage({ state, onUpdate, notify }) {
       ? summary.expenses.filter((e) => !e.paid)
       : summary.expenses.filter((e) => e.category === catFilter);
 
+  const groupedExpenses = (() => {
+    const order = Array.from(new Set([...BASE_CATEGORIES, ...filteredExpenses.map((e) => e.category)]));
+    return order
+      .map((cat) => {
+        const items = filteredExpenses.filter((e) => e.category === cat);
+        if (items.length === 0) return null;
+        const meta = getCategoryMeta(cat);
+        return {
+          key: cat,
+          label: meta.label,
+          color: meta.color,
+          total: items.reduce((sum, x) => sum + x.amount, 0),
+          paidCount: items.filter((x) => x.paid).length,
+          items
+        };
+      })
+      .filter(Boolean);
+  })();
+
+  const renderExpenseRow = (exp) => {
+    const meta = getCategoryMeta(exp.category);
+    return (
+      <div key={exp.id} class={`list-item ${exp.paid ? 'paid' : ''}`} {...billDrag.bindRow(exp.id)}>
+        <button
+          type="button"
+          class={`check-btn ${exp.paid ? 'checked' : ''}`}
+          {...billDrag.bindCheck(exp.id, exp.paid)}
+          aria-label="Toggle lunas"
+        >
+          {exp.paid && <Icon name="check" size={14} />}
+        </button>
+        <div
+          class="item-body"
+          style="cursor:pointer"
+          onClick={() => {
+            setEditActual(exp);
+            setActualVal(exp.actualAmount !== null ? String(exp.actualAmount) : String(exp.plannedAmount));
+          }}
+        >
+          <div class="item-title">{exp.name}</div>
+          <div class="item-sub" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+            <span class="cat-dot" style={`background:${meta.color}`} />
+            <span>
+              {exp.category}
+              {exp.actualAmount !== null && exp.actualAmount !== exp.plannedAmount
+                ? ` · Rencana ${formatCompactIDR(exp.plannedAmount, hidden)}`
+                : ''}
+              {exp.loggedSpent > 0
+                ? ` · Terpakai ${formatCompactIDR(exp.loggedSpent, hidden)} / ${formatCompactIDR(exp.amount, hidden)}`
+                : ''}
+            </span>
+          </div>
+        </div>
+        <div class="row">
+          <div class="item-right">
+            <div class="item-amt">
+              {exp.loggedSpent > 0 && !exp.paid
+                ? formatIDR(exp.remainingBudget, hidden)
+                : formatIDR(exp.amount, hidden)}
+            </div>
+            {exp.loggedSpent > 0 && !exp.paid && (
+              <div class="item-sub">sisa jatah</div>
+            )}
+          </div>
+          {exp.source === 'custom' && (
+            <button type="button" class="icon-btn" style="width:28px;height:28px" onClick={() => deleteCustomItem(exp.refId)}>
+              <Icon name="trash" size={14} />
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  };
+
   return (
     <>
       <div class="seg-control">
@@ -411,7 +496,16 @@ export function MonthlyPage({ state, onUpdate, notify }) {
                 <h3 class="section-title">Pengeluaran</h3>
                 <div class="muted">{summary.paidCount} dari {summary.totalBillsCount} pos lunas ({billProgress}%)</div>
               </div>
-              <button type="button" class="link-btn" onClick={() => setItemModal(true)}>+ Pos</button>
+              <div class="row" style="gap:4px">
+                <button
+                  type="button"
+                  class={`link-btn ${grouped ? '' : 'muted-link'}`}
+                  onClick={() => setGrouped((v) => !v)}
+                >
+                  {grouped ? 'Grup: On' : 'Grup: Off'}
+                </button>
+                <button type="button" class="link-btn" onClick={() => setItemModal(true)}>+ Pos</button>
+              </div>
             </div>
             <div class="progress-track" style="margin:0 0 12px">
               <div class="progress-fill" style={`width:${billProgress}%`} />
@@ -432,56 +526,27 @@ export function MonthlyPage({ state, onUpdate, notify }) {
 
             {filteredExpenses.length === 0 ? (
               <div class="muted">Belum ada pos pengeluaran di kategori ini.</div>
-            ) : (
-              <div class="list">
-                {filteredExpenses.map((exp) => (
-                  <div key={exp.id} class={`list-item ${exp.paid ? 'paid' : ''}`} {...billDrag.bindRow(exp.id)}>
-                    <button
-                      type="button"
-                      class={`check-btn ${exp.paid ? 'checked' : ''}`}
-                      {...billDrag.bindCheck(exp.id, exp.paid)}
-                      aria-label="Toggle lunas"
-                    >
-                      {exp.paid && <Icon name="check" size={14} />}
-                    </button>
-                    <div
-                      class="item-body"
-                      style="cursor:pointer"
-                      onClick={() => {
-                        setEditActual(exp);
-                        setActualVal(exp.actualAmount !== null ? String(exp.actualAmount) : String(exp.plannedAmount));
-                      }}
-                    >
-                      <div class="item-title">{exp.name}</div>
-                      <div class="item-sub">
-                        {exp.category}
-                        {exp.actualAmount !== null && exp.actualAmount !== exp.plannedAmount
-                          ? ` · Rencana ${formatCompactIDR(exp.plannedAmount, hidden)}`
-                          : ''}
-                        {exp.loggedSpent > 0
-                          ? ` · Terpakai ${formatCompactIDR(exp.loggedSpent, hidden)} / ${formatCompactIDR(exp.amount, hidden)}`
-                          : ''}
+            ) : grouped ? (
+              <div class="group-stack">
+                {groupedExpenses.map((grp) => (
+                  <div key={grp.key} class="group-section">
+                    <div class="group-head">
+                      <div class="group-title">
+                        <span class="cat-dot" style={`background:${grp.color}`} />
+                        <span>{grp.label}</span>
+                        <span class="group-count">{grp.paidCount}/{grp.items.length}</span>
                       </div>
+                      <span class="group-total">{formatIDR(grp.total, hidden)}</span>
                     </div>
-                    <div class="row">
-                      <div class="item-right">
-                        <div class="item-amt">
-                          {exp.loggedSpent > 0 && !exp.paid
-                            ? formatIDR(exp.remainingBudget, hidden)
-                            : formatIDR(exp.amount, hidden)}
-                        </div>
-                        {exp.loggedSpent > 0 && !exp.paid && (
-                          <div class="item-sub">sisa jatah</div>
-                        )}
-                      </div>
-                      {exp.source === 'custom' && (
-                        <button type="button" class="icon-btn" style="width:28px;height:28px" onClick={() => deleteCustomItem(exp.refId)}>
-                          <Icon name="trash" size={14} />
-                        </button>
-                      )}
+                    <div class="list">
+                      {grp.items.map(renderExpenseRow)}
                     </div>
                   </div>
                 ))}
+              </div>
+            ) : (
+              <div class="list">
+                {filteredExpenses.map(renderExpenseRow)}
               </div>
             )}
           </div>
