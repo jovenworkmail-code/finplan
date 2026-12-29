@@ -19,6 +19,32 @@ export function PocketsPage({ state, onUpdate, notify }) {
   const [newAmt, setNewAmt] = useState('');
   const [advanceModal, setAdvanceModal] = useState(false);
   const [advanceInput, setAdvanceInput] = useState('');
+  const [reconOpen, setReconOpen] = useState(false);
+
+  const actualBalances = (state.months?.[ym]?.actualBalances) || {};
+
+  const setActualPocketBalance = (pocketId, rawVal) => {
+    onUpdate((prev) => {
+      const m = prev.months[ym] || { extraIncomes: [], itemStates: {}, customItems: [], pocketTransfers: {} };
+      const cur = m.actualBalances || {};
+      const nextMap = { ...cur };
+      if (rawVal === '') {
+        delete nextMap[pocketId];
+      } else {
+        nextMap[pocketId] = Math.max(0, Number(rawVal) || 0);
+      }
+      return {
+        ...prev,
+        months: {
+          ...prev.months,
+          [ym]: {
+            ...m,
+            actualBalances: nextMap
+          }
+        }
+      };
+    });
+  };
 
   const saveAdvance = (e) => {
     e.preventDefault();
@@ -300,6 +326,51 @@ export function PocketsPage({ state, onUpdate, notify }) {
             />
           </div>
         </div>
+      </div>
+
+      <div class="card">
+        <button type="button" class="collapse-btn" onClick={() => setReconOpen((v) => !v)}>
+          <div>
+            <h3 class="section-title">Cocokkan Saldo Bank Jago</h3>
+            <div class="muted">Cek selisih saldo asli di kantong vs catatan bulan ini</div>
+          </div>
+          <Icon name={reconOpen ? 'chev-up' : 'chev-down'} size={18} />
+        </button>
+        {reconOpen && (
+          <div style="margin-top:12px">
+            <div class="list">
+              {activePockets.map((p) => {
+                const expected = p.role === 'discretionary' && p.extra ? p.extra.remaining : p.amount;
+                const hasVal = Object.prototype.hasOwnProperty.call(actualBalances, p.id);
+                const actualVal = hasVal ? actualBalances[p.id] : '';
+                const diff = hasVal ? actualVal - expected : null;
+                return (
+                  <div key={p.id} class="recon-row">
+                    <div class="row-between" style="margin-bottom:6px">
+                      <div>
+                        <div class="item-title">{p.name}</div>
+                        <div class="item-sub">Seharusnya: {formatIDR(expected, hidden)}</div>
+                      </div>
+                      {diff !== null && (
+                        <span class={`pill ${diff === 0 ? 'green' : diff < 0 ? 'red' : 'amber'}`}>
+                          {diff === 0 ? 'Cocok' : `${diff > 0 ? '+' : ''}${formatIDR(diff, hidden)}`}
+                        </span>
+                      )}
+                    </div>
+                    <input
+                      class="input"
+                      type="number"
+                      inputMode="numeric"
+                      value={actualVal}
+                      placeholder="Isi saldo asli di Bank Jago"
+                      onInput={(e) => setActualPocketBalance(p.id, e.target.value)}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </div>
 
       <Modal open={Boolean(editModal)} title="Ubah Info Kantong" onClose={() => setEditModal(null)}>

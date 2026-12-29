@@ -26,7 +26,11 @@ export function HomePage({ state, onUpdate, onNavigate, notify }) {
   const goalContribs = yearSummary.months.map((m) => ({ ym: m.ym, amount: m.savingsAllocation }));
   const goalSim = activeGoal ? simulateGoalScenarios(activeGoal, goalContribs) : null;
 
-  const daysLeft = daysUntilPayday(state.settings.paydayDay || 31);
+  const daysLeft = daysUntilPayday(
+    state.settings.paydayDay || 31,
+    new Date(),
+    state.settings.paydayMode || 'last_workday'
+  );
   const livingRemaining = summary.totalReceivedIncome > 0
     ? Math.max(0, Math.min(summary.currentCashBalance, summary.hidupTotal - summary.dailyTransactionsTotal))
     : 0;
@@ -175,6 +179,10 @@ export function HomePage({ state, onUpdate, onNavigate, notify }) {
   const debtProgress = Math.round((debtDash.progressPct || 0) * 100);
   const expenseMap = new Map(summary.expenses.map((e) => [e.id, e]));
   const quickAmounts = [10000, 25000, 50000, 100000];
+  const freeRatio = summary.discretionaryAllowance > 0
+    ? summary.unplannedTotal / summary.discretionaryAllowance
+    : 0;
+  const freeOverLimit = summary.unplannedTotal > summary.discretionaryAllowance && summary.discretionaryAllowance > 0;
 
   return (
     <>
@@ -275,7 +283,16 @@ export function HomePage({ state, onUpdate, onNavigate, notify }) {
             );
           })}
         </div>
-        {summary.unplannedTotal > 0 && (
+        {freeRatio >= 0.8 && (
+          <div class="banner-warn" style={`margin-top:10px;${freeOverLimit ? 'background:var(--red-bg);color:var(--red)' : ''}`}>
+            <span>
+              {freeOverLimit
+                ? `Di Luar Rencana melebihi jatah Bebas Pakai (${formatIDR(summary.unplannedTotal - summary.discretionaryAllowance, hidden)}).`
+                : `Uang Bebas Pakai terpakai ${Math.round(freeRatio * 100)}% (sisa ${formatIDR(summary.discretionaryRemaining, hidden)}).`}
+            </span>
+          </div>
+        )}
+        {summary.unplannedTotal > 0 && freeRatio < 0.8 && (
           <div class="muted" style="margin-top:8px">
             Pengeluaran di luar rencana bulan ini: <strong style="color:var(--amber)">{formatIDR(summary.unplannedTotal, hidden)}</strong>
           </div>

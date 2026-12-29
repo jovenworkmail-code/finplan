@@ -1,13 +1,14 @@
 import { useState } from 'preact/hooks';
 import { computeYearSummary } from '../engine/cashflow.js';
 import { simulateGoalScenarios, computeTripBudget } from '../engine/invest.js';
-import { formatIDR, formatForeign, formatPercent, parseYm, todayIso } from '../engine/format.js';
+import { formatIDR, formatCompactIDR, formatForeign, formatPercent, monthLabel, parseYm, todayIso } from '../engine/format.js';
 import { Icon } from '../components/Icons.jsx';
 import { Modal } from '../components/Modal.jsx';
 
 export function TargetPage({ state, onUpdate, notify }) {
   const hidden = state.settings.privacyMode;
   const [subTab, setSubTab] = useState('invest');
+  const [bibitOpen, setBibitOpen] = useState(false);
 
   const goal = state.goals[0];
   const { year } = parseYm(state.activeMonth);
@@ -131,6 +132,36 @@ export function TargetPage({ state, onUpdate, notify }) {
     }));
   };
 
+  const toggleBibitMonth = (targetYm, amount) => {
+    const curDone = Boolean(state.months?.[targetYm]?.bibitDeposited);
+    const nextDone = !curDone;
+    onUpdate((prev) => {
+      const m = prev.months[targetYm] || { extraIncomes: [], itemStates: {}, customItems: [], pocketTransfers: {} };
+      const delta = nextDone ? amount : -amount;
+      return {
+        ...prev,
+        months: {
+          ...prev.months,
+          [targetYm]: {
+            ...m,
+            bibitDeposited: nextDone
+          }
+        },
+        goals: prev.goals.map((g, idx) =>
+          idx === 0 ? { ...g, actualBalance: Math.max(0, (Number(g.actualBalance) || 0) + delta) } : g
+        )
+      };
+    });
+    notify(
+      nextDone
+        ? `Setoran Bibit ${monthLabel(targetYm)} dicatat (+${formatCompactIDR(amount)})`
+        : `Setoran Bibit ${monthLabel(targetYm)} dibatalkan`
+    );
+  };
+
+  const savingsMonths = yearSummary.months.filter((m) => m.savingsAllocation > 0);
+  const depositedMonthsCount = savingsMonths.filter((m) => Boolean(state.months?.[m.ym]?.bibitDeposited)).length;
+
   const actualBal = Number(goal.actualBalance) || 0;
   const pctGoal = goal.targetAmount > 0
     ? Math.min(100, Math.round((actualBal / goal.targetAmount) * 100))
@@ -202,6 +233,49 @@ export function TargetPage({ state, onUpdate, notify }) {
           </div>
 
           <div class="card">
+            <button type="button" class="collapse-btn" onClick={() => setBibitOpen((v) => !v)}>
+              <div>
+                <h3 class="section-title">Checklist Setoran Bibit ({depositedMonthsCount}/{savingsMonths.length})</h3>
+                <div class="muted">Centang saat selesai beli reksa dana, saldo aktual otomatis bertambah</div>
+              </div>
+              <Icon name={bibitOpen ? 'chev-up' : 'chev-down'} size={18} />
+            </button>
+            {bibitOpen && (
+              <div class="list" style="margin-top:12px">
+                {savingsMonths.map((m) => {
+                  const done = Boolean(state.months?.[m.ym]?.bibitDeposited);
+                  const mmAmt = Math.round(m.savingsAllocation * (goal.mmAllocation ?? 0.7));
+                  const eqAmt = Math.max(0, m.savingsAllocation - mmAmt);
+                  const isLastCash = goal.lastMonthCash !== false && m.ym === savingsMonths[savingsMonths.length - 1]?.ym;
+                  return (
+                    <div key={m.ym} class={`list-item ${done ? 'paid' : ''}`}>
+                      <button
+                        type="button"
+                        class={`check-btn ${done ? 'checked' : ''}`}
+                        onClick={() => toggleBibitMonth(m.ym, m.savingsAllocation)}
+                        aria-label={`Setoran Bibit ${monthLabel(m.ym)}`}
+                      >
+                        {done && <Icon name="check" size={14} />}
+                      </button>
+                      <div class="item-body">
+                        <div class="item-title">{monthLabel(m.ym)}</div>
+                        <div class="item-sub">
+                          {isLastCash
+                            ? 'Cash (bulan terakhir, tidak perlu diinvestasikan)'
+                            : `PU ${Math.round((goal.mmAllocation ?? 0.7) * 100)}%: ${formatCompactIDR(mmAmt, hidden)} · Saham: ${formatCompactIDR(eqAmt, hidden)}`}
+                        </div>
+                      </div>
+                      <div class="item-right">
+                        <div class="item-amt">{formatIDR(m.savingsAllocation, hidden)}</div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          <div class="card">
             <div class="section-head">
               <h3 class="section-title">Alokasi & Parameter Reksa Dana</h3>
             </div>
@@ -255,21 +329,26 @@ export function TargetPage({ state, onUpdate, notify }) {
             <div class="section-head">
               <h3 class="section-title">Perbandingan Skenario ({Math.round(goal.mmAllocation * 100)}/{Math.round((1 - goal.mmAllocation) * 100)})</h3>
             </div>
+            {Math.round((1 - goal.mmAllocation) * 100) === 0 && (
+              <div class="muted" style="margin-bottom:8px">
+                Porsi saham 0%, jadi semua skenario mengikuti return 100% Pasar Uang ({formatPercent(goal.mmReturn)}).
+              </div>
+            )}
             <div class="table-wrap">
               <table class="data-table">
                 <thead>
                   <tr>
                     <th>Skenario</th>
-                    <th>Return</th>
+                    <th>Est. Ret</th>
                     <th>Nilai Akhir</th>
-                    <th>Untung/Rugi</th>
+                    <th>Untung</th>
                   </tr>
                 </thead>
                 <tbody>
                   {sim.activeScenarios.map((sc) => (
                     <tr key={sc.id} style={sc.id === goal.activeScenarioId ? 'font-weight:800' : ''}>
                       <td>{sc.label}</td>
-                      <td>{formatPercent(sc.rate)}</td>
+                      <td>{formatPercent(sc.blendedRate)}</td>
                       <td>{formatIDR(sc.finalBalance, hidden)}</td>
                       <td style={`color:${sc.profit >= 0 ? 'var(--green)' : 'var(--red)'}`}>
                         {sc.profit >= 0 ? '+' : ''}{formatIDR(sc.profit, hidden)}
@@ -292,10 +371,10 @@ export function TargetPage({ state, onUpdate, notify }) {
               <h3 class="section-title">Pembanding 50% PU / 50% Saham</h3>
             </div>
             <div class="table-wrap">
-              <table class="data-table">
+              <table class="data-table compact-table">
                 <thead>
                   <tr>
-                    <th>Skenario (50/50)</th>
+                    <th>Skenario</th>
                     <th>Nilai Akhir</th>
                     <th>Untung/Rugi</th>
                   </tr>

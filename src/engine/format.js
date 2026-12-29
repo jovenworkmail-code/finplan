@@ -92,10 +92,25 @@ export function todayIso() {
   return `${y}-${m}-${day}`;
 }
 
-export function daysUntilPayday(paydayDay, referenceDate = new Date()) {
+export function getLastWorkdayOfMonth(year, monthIndex) {
+  const d = new Date(year, monthIndex + 1, 0);
+  const dow = d.getDay();
+  if (dow === 6) d.setDate(d.getDate() - 1);
+  else if (dow === 0) d.setDate(d.getDate() - 2);
+  return d;
+}
+
+export function getNextPaydayDate(paydayDay, referenceDate = new Date(), paydayMode = 'last_workday') {
   const y = referenceDate.getFullYear();
   const m = referenceDate.getMonth();
   const today = new Date(y, m, referenceDate.getDate());
+  if (paydayMode === 'last_workday') {
+    let target = getLastWorkdayOfMonth(y, m);
+    if (target < today) {
+      target = getLastWorkdayOfMonth(y, m + 1);
+    }
+    return target;
+  }
   const lastDayCur = new Date(y, m + 1, 0).getDate();
   const targetDayCur = Math.min(paydayDay || 31, lastDayCur);
   let target = new Date(y, m, targetDayCur);
@@ -103,6 +118,14 @@ export function daysUntilPayday(paydayDay, referenceDate = new Date()) {
     const lastDayNext = new Date(y, m + 2, 0).getDate();
     target = new Date(y, m + 1, Math.min(paydayDay || 31, lastDayNext));
   }
+  return target;
+}
+
+export function daysUntilPayday(paydayDay, referenceDate = new Date(), paydayMode = 'last_workday') {
+  const y = referenceDate.getFullYear();
+  const m = referenceDate.getMonth();
+  const today = new Date(y, m, referenceDate.getDate());
+  const target = getNextPaydayDate(paydayDay, referenceDate, paydayMode);
   const diff = Math.round((target - today) / 86400000);
   return Math.max(0, diff);
 }

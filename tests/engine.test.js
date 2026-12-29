@@ -3,6 +3,7 @@ import { computeMonthSummary, computeYearSummary } from '../src/engine/cashflow.
 import { computePockets } from '../src/engine/pockets.js';
 import { computeDebtDashboard, computeLimitRestored, simulateNewLoan } from '../src/engine/debt.js';
 import { simulateGoalScenarios, computeTripBudget } from '../src/engine/invest.js';
+import { getLastWorkdayOfMonth, daysUntilPayday } from '../src/engine/format.js';
 import { createEmptyState } from '../src/store/defaults.js';
 
 function createExcelReferenceFixture() {
@@ -217,5 +218,16 @@ describe('Pockets & Investment Projections', () => {
     expect(res.totalRealizedIdr).toBe(560000);
     expect(res.surplusIdr).toBe(21462750);
     expect(res.isSurplus).toBe(true);
+  });
+
+  it('computes last workday payday accurately when month end falls on weekend', () => {
+    const dec2026 = getLastWorkdayOfMonth(2026, 11);
+    expect(dec2026.getDate()).toBe(31);
+    const jan2027 = getLastWorkdayOfMonth(2027, 0);
+    expect(jan2027.getDate()).toBe(29);
+    const feb2027 = getLastWorkdayOfMonth(2027, 1);
+    expect(feb2027.getDate()).toBe(26);
+    expect(daysUntilPayday(31, new Date(2027, 0, 25), 'last_workday')).toBe(4);
+    expect(daysUntilPayday(31, new Date(2027, 0, 30), 'last_workday')).toBe(27);
   });
 });

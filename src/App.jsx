@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'preact/hooks';
-import { loadAppState, saveAppState, normalizeState } from './store/db.js';
+import { loadAppState, saveAppState, normalizeState, ensurePersistentStorage } from './store/db.js';
 import { createDemoState, createEmptyState } from './store/defaults.js';
 import { exportBackupJson } from './store/export.js';
 import { Icon } from './components/Icons.jsx';
@@ -17,7 +17,7 @@ const TABS = [
   { id: 'monthly', label: 'Bulanan', icon: 'calendar' },
   { id: 'pockets', label: 'Kantong', icon: 'wallet' },
   { id: 'debt', label: 'Utang', icon: 'debt' },
-  { id: 'target', label: 'Target', icon: 'target' }
+  { id: 'target', label: 'Tabungan', icon: 'target' }
 ];
 
 export function App() {
@@ -26,6 +26,7 @@ export function App() {
   const [tabDir, setTabDir] = useState('fade');
   const [unlocked, setUnlocked] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [storageStatus, setStorageStatus] = useState('checking');
   const [toast, setToast] = useState(null);
   const toastTimerRef = useRef(null);
   const importRef = useRef(null);
@@ -82,6 +83,7 @@ export function App() {
         setUnlocked(true);
       }
     });
+    ensurePersistentStorage().then(setStorageStatus);
   }, []);
 
   useEffect(() => {
@@ -251,7 +253,7 @@ export function App() {
           {tab === 'debt' && <DebtPage state={state} onUpdate={updateState} notify={notify} />}
           {tab === 'target' && <TargetPage state={state} onUpdate={updateState} notify={notify} />}
           {tab === 'settings' && (
-            <SettingsPage state={state} onUpdate={updateState} onReplaceState={replaceState} notify={notify} />
+            <SettingsPage state={state} onUpdate={updateState} onReplaceState={replaceState} storageStatus={storageStatus} notify={notify} />
           )}
         </div>
       </main>

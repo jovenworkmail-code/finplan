@@ -43,8 +43,8 @@ const HELP_GUIDES = {
     features: [
       { title: 'Sisa di Kantong Utama', desc: 'Uang gajian yang belum dipindahkan. Akan turun mendekati Rp0 atau sisa Buffer Kas saat semua dicentang.' },
       { title: 'Pecahan Reksa Dana Otomatis', desc: 'Di kantong tabungan, sudah dihitung otomatis pembagian 70% Pasar Uang dan 30% Saham untuk dibeli di Bibit.' },
-      { title: 'Aturan Uang Bebas Pakai', desc: 'Mengatur persentase dan batas maksimal uang jajan bebas dari sisa bersih bulanan.' },
-      { title: 'Edit & Tambah Kantong', desc: 'Tap nama kantong untuk mengubah label/catatan, atau tap "+ Kantong" untuk membuat kantong khusus.' }
+      { title: 'Aturan Uang Bebas Pakai & Tarik Duluan', desc: 'Atur porsi bebas pakai (20%, maks Rp500 rb) atau tarik duluan dari Tabungan yang otomatis memotong bulan depan.' },
+      { title: 'Cocokkan Saldo Bank Jago', desc: 'Buka bagian Cocokkan Saldo untuk memasukkan saldo asli tiap kantong dan mendeteksi selisih yang lupa dicatat.' }
     ]
   },
   debt: {
@@ -62,14 +62,15 @@ const HELP_GUIDES = {
     ]
   },
   target: {
-    label: 'Target',
-    summary: 'Simulasi tabungan Reksa Dana, rencana Budget Trip multi-mata uang, dan catatan pantauan harga tiket.',
+    label: 'Tabungan',
+    summary: 'Simulasi tabungan Reksa Dana, checklist setoran Bibit bulanan, Budget Trip, dan pantauan harga tiket.',
     steps: [
-      'Di sub-tab "Reksa Dana", isi Saldo Aktual sesuai nilai di aplikasi Bibit/rekening untuk melacak progres nyata ke target.',
+      'Di sub-tab "Reksa Dana", centang Checklist Setoran Bibit tiap selesai beli reksa dana agar Saldo Aktual bertambah otomatis.',
       'Geser slider alokasi Pasar Uang vs Saham dan pilih skenario (Konservatif, Moderat, Optimis, Pesimis) untuk melihat proyeksi akhir.',
       'Buka "Budget Trip" untuk cek estimasi biaya dalam Rupiah & Yen (JPY), dan "Tiket" untuk mencatat harga pesawat.'
     ],
     features: [
+      { title: 'Checklist Setoran Bibit', desc: 'Centang tiap bulan yang sudah dibeli di Bibit untuk mengisi Saldo Aktual secara otomatis.' },
       { title: 'Aktual vs Proyeksi', desc: 'Persentase progres memakai saldo aktual milikmu, sedangkan proyeksi akhir dihitung dari jadwal setoran bulanan.' },
       { title: 'Status Budget Trip', desc: 'Tap badge status (Belum, DP, Lunas, Opsional) di tiap item untuk mengganti status pembayaran.' },
       { title: 'Kurs Real-Time Manual', desc: 'Ubah angka kurs 1 JPY (Rp) kapan saja untuk otomatis menghitung ulang seluruh budget dalam Yen.' }

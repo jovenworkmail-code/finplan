@@ -7,7 +7,7 @@ import { Icon } from '../components/Icons.jsx';
 import { Modal } from '../components/Modal.jsx';
 import { ReportModal } from '../components/ReportModal.jsx';
 
-export function SettingsPage({ state, onUpdate, onReplaceState, notify }) {
+export function SettingsPage({ state, onUpdate, onReplaceState, storageStatus = 'checking', notify }) {
   const fileRef = useRef(null);
   const { year } = parseYm(state.activeMonth);
 
@@ -114,7 +114,20 @@ export function SettingsPage({ state, onUpdate, onReplaceState, notify }) {
             />
           </div>
           <div class="field">
-            <label>Tanggal Gajian</label>
+            <label>Jadwal Gajian</label>
+            <select
+              class="select"
+              value={state.settings.paydayMode || 'last_workday'}
+              onChange={(e) => updateSettings({ paydayMode: e.target.value })}
+            >
+              <option value="last_workday">Hari kerja terakhir (Sen-Jum)</option>
+              <option value="fixed">Tanggal tetap</option>
+            </select>
+          </div>
+        </div>
+        {(state.settings.paydayMode || 'last_workday') === 'fixed' && (
+          <div class="field">
+            <label>Tanggal Gajian Tetap (1-31)</label>
             <input
               class="input"
               type="number"
@@ -124,7 +137,7 @@ export function SettingsPage({ state, onUpdate, onReplaceState, notify }) {
               onInput={(e) => updateSettings({ paydayDay: Math.max(1, Math.min(31, Number(e.target.value) || 31)) })}
             />
           </div>
-        </div>
+        )}
         <div class="grid-2">
           <div class="field">
             <label>Gaji Baru (opsional)</label>
@@ -269,7 +282,7 @@ export function SettingsPage({ state, onUpdate, onReplaceState, notify }) {
           <h3 class="section-title">Backup, Import & Export</h3>
         </div>
         <div class="muted" style="margin-bottom:10px">
-          Data tersimpan lokal di perangkat ini. Backup terakhir: {state.settings.lastBackupAt ? state.settings.lastBackupAt.slice(0, 10) : 'Belum pernah'}.
+          Data tersimpan lokal di perangkat ini ({storageStatus === 'granted' ? 'penyimpanan permanen aktif' : 'mode standar'}). Backup terakhir: {state.settings.lastBackupAt ? state.settings.lastBackupAt.slice(0, 10) : 'Belum pernah'}.
         </div>
         <div class="grid-2" style="margin-bottom:8px">
           <button type="button" class="btn primary" onClick={handleBackup}>Backup JSON</button>

@@ -102,6 +102,7 @@ export function simulateGoalScenarios(goal, contributions) {
     return {
       ...sc,
       ...res,
+      blendedRate: mmAlloc * mmRate + (1 - mmAlloc) * sc.rate,
       diffVsMm: res.finalBalance - bench100Mm.finalBalance
     };
   });
@@ -111,6 +112,7 @@ export function simulateGoalScenarios(goal, contributions) {
     return {
       ...sc,
       ...res,
+      blendedRate: 0.5 * mmRate + 0.5 * sc.rate,
       diffVsMm: res.finalBalance - bench100Mm.finalBalance
     };
   });

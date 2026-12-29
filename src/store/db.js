@@ -94,6 +94,20 @@ export async function saveAppState(state) {
   }
 }
 
+export async function ensurePersistentStorage() {
+  try {
+    if (typeof navigator === 'undefined' || !navigator.storage || !navigator.storage.persist) {
+      return 'unsupported';
+    }
+    const already = navigator.storage.persisted ? await navigator.storage.persisted() : false;
+    if (already) return 'granted';
+    const granted = await navigator.storage.persist();
+    return granted ? 'granted' : 'denied';
+  } catch {
+    return 'unsupported';
+  }
+}
+
 export async function hashPin(pin) {
   const text = `finplan-pin:${String(pin)}`;
   if (typeof crypto !== 'undefined' && crypto.subtle) {

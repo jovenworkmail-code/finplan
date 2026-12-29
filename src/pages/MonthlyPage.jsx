@@ -571,12 +571,21 @@ export function MonthlyPage({ state, onUpdate, notify }) {
               </button>
             </div>
             {summary.unplannedByCategory.length > 0 && (
-              <div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:10px">
-                {summary.unplannedByCategory.map((c) => (
-                  <span key={c.category} class="pill amber">
-                    {c.category}: {formatCompactIDR(c.amount, hidden)}
-                  </span>
-                ))}
+              <div class="insight-list">
+                {summary.unplannedByCategory.map((c) => {
+                  const pct = summary.unplannedTotal > 0 ? Math.round((c.amount / summary.unplannedTotal) * 100) : 0;
+                  return (
+                    <div key={c.category} class="insight-row">
+                      <div class="row-between">
+                        <span class="insight-cat">{c.category}</span>
+                        <span class="insight-val">{formatIDR(c.amount, hidden)} ({pct}%)</span>
+                      </div>
+                      <div class="timeline-track">
+                        <div class="insight-bar-fill" style={`width:${Math.max(4, pct)}%`} />
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             )}
             {summary.transactions.length === 0 ? (
