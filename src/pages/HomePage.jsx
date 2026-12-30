@@ -228,7 +228,7 @@ export function HomePage({ state, onUpdate, onNavigate, notify }) {
       </div>
 
       <div class="stat-strip">
-        <div class="stat-cell" onClick={() => onNavigate('monthly')}>
+        <div class="stat-cell accent-sky" onClick={() => onNavigate('monthly')}>
           <div class="stat-label">Progres Tagihan</div>
           <div class="stat-val blue">{summary.paidCount} / {summary.totalBillsCount} lunas</div>
           <div class="muted">Sisa {formatCompactIDR(summary.unpaidBillsTotal, hidden)}</div>
@@ -236,9 +236,9 @@ export function HomePage({ state, onUpdate, onNavigate, notify }) {
             <div class="mini-progress-fill" style={`width:${billProgress}%`} />
           </div>
         </div>
-        <div class="stat-cell" onClick={() => onNavigate('debt')}>
+        <div class="stat-cell accent-gold" onClick={() => onNavigate('debt')}>
           <div class="stat-label">Bebas Utang</div>
-          <div class="stat-val green">
+          <div class="stat-val gold">
             {debtDash.debtFreeMonth ? monthLabel(debtDash.debtFreeMonth) : 'Lunas'}
           </div>
           <div class="muted">Sisa {formatCompactIDR(debtDash.totalRemainingAll, hidden)}</div>

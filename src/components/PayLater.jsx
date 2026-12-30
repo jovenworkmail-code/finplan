@@ -147,7 +147,7 @@ export function PayLaterCenter({ state, onUpdate, notify }) {
     setSetup(true);
   };
   return <>
-    <div class="card card-hero">
+    <div class="card card-hero hero-debt">
       <div class="row-between"><button class="btn sm" aria-label="Bulan sebelumnya" onClick={() => setYm(addMonths(ym, -1))}><span aria-hidden="true"><Icon name="chev-left" size={16} /></span></button>
         <strong>{monthLabel(ym, true)}</strong><button class="btn sm" aria-label="Bulan berikutnya" onClick={() => setYm(addMonths(ym, 1))}><span aria-hidden="true"><Icon name="chev-right" size={16} /></span></button></div>
       <div class="hero-label">Total PayLater</div>

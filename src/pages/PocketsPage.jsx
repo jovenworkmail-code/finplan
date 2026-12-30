@@ -193,10 +193,10 @@ export function PocketsPage({ state, onUpdate, notify }) {
         <div class="row-between"><strong>Cadangan PayLater</strong><b>{formatIDR(bills.reserve, hidden)}</b></div>
         <div class="muted">Belum dicadangkan {formatIDR(bills.uncovered, hidden)} · Ubah di Tagihan → PayLater.</div>
       </div>}
-      <div class="card card-hero">
+      <div class="card card-hero hero-pocket">
         <div class="row-between">
           <span class="hero-label">Sisa di Kantong Utama</span>
-          <span class={`pill ${data.totalReceivedIncome === 0 ? 'amber' : data.allTransferred ? 'green' : 'amber'}`}>
+          <span class={`pill ${data.totalReceivedIncome === 0 ? 'amber' : data.allTransferred ? 'green' : 'purple'}`}>
             {data.totalReceivedIncome === 0
               ? 'Menunggu Pemasukan'
               : data.allTransferred
@@ -206,13 +206,13 @@ export function PocketsPage({ state, onUpdate, notify }) {
         </div>
         <div class="hero-amount">{formatIDR(data.mainPocketRemaining, hidden)}</div>
         <div class="hero-sub">
-          <span class="pill">Diterima: {formatIDR(data.totalReceivedIncome, hidden)}</span>
+          <span class="pill blue">Diterima: {formatIDR(data.totalReceivedIncome, hidden)}</span>
           {data.pendingIncome > 0 && (
             <span class="pill">Rencana: {formatIDR(data.totalIncome, hidden)}</span>
           )}
           <span class="pill green">Sudah pindah: {formatIDR(data.totalTransferred, hidden)}</span>
           {data.unallocated > 0 && (
-            <span class="pill blue">Buffer kas: {formatIDR(data.unallocated, hidden)}</span>
+            <span class="pill purple">Buffer kas: {formatIDR(data.unallocated, hidden)}</span>
           )}
         </div>
         <div class="progress-track">
@@ -230,7 +230,12 @@ export function PocketsPage({ state, onUpdate, notify }) {
         </div>
         <div class="list">
           {data.pockets.map((p) => (
-            <div key={p.id} class={`list-item ${p.transferred ? 'paid' : ''}`} {...pocketDrag.bindRow(p.id)}>
+            <div
+              key={p.id}
+              class={`list-item pocket-item ${p.transferred ? 'paid' : ''}`}
+              style={`--pocket-c:${p.color || '#38bdf8'}`}
+              {...pocketDrag.bindRow(p.id)}
+            >
               <div class="pocket-bar" style={`background:${p.color || '#38bdf8'}`} />
               <button
                 type="button"

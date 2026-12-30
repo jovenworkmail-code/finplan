@@ -12,12 +12,23 @@
   --primary-ink: #052e22;
   --primary-bg: rgba(52, 211, 153, 0.13);
   --green: #34d399;
-  --green-bg: rgba(52, 211, 153, 0.13);
+  --green-bg: rgba(52, 211, 153, 0.14);
+  --sky: #38bdf8;
+  --sky-bg: rgba(56, 189, 248, 0.14);
+  --indigo: #818cf8;
+  --indigo-bg: rgba(129, 140, 248, 0.14);
   --red: #f87171;
-  --red-bg: rgba(248, 113, 113, 0.13);
+  --red-bg: rgba(248, 113, 113, 0.14);
+  --rose: #fb7185;
+  --rose-bg: rgba(251, 113, 133, 0.14);
+  --sakura: #f472b6;
+  --sakura-bg: rgba(244, 114, 182, 0.15);
   --amber: #f59e0b;
   --amber-bg: rgba(245, 158, 11, 0.14);
+  --gold: #fbbf24;
+  --gold-bg: rgba(251, 191, 36, 0.15);
   --purple: #a78bfa;
+  --purple-bg: rgba(167, 139, 250, 0.14);
   --radius: 20px;
   --radius-sm: 14px;
   --nav-h: 64px;
@@ -42,11 +53,22 @@
   --primary-bg: rgba(5, 150, 105, 0.11);
   --green: #059669;
   --green-bg: rgba(5, 150, 105, 0.11);
+  --sky: #0284c7;
+  --sky-bg: rgba(2, 132, 199, 0.11);
+  --indigo: #4f46e5;
+  --indigo-bg: rgba(79, 70, 229, 0.11);
   --red: #dc2626;
   --red-bg: rgba(220, 38, 38, 0.1);
+  --rose: #e11d48;
+  --rose-bg: rgba(225, 29, 72, 0.1);
+  --sakura: #db2777;
+  --sakura-bg: rgba(219, 39, 119, 0.1);
   --amber: #d97706;
   --amber-bg: rgba(217, 119, 6, 0.12);
+  --gold: #ca8a04;
+  --gold-bg: rgba(202, 138, 4, 0.12);
   --purple: #7c3aed;
+  --purple-bg: rgba(124, 58, 237, 0.11);
 }
 
 * {
@@ -164,19 +186,81 @@ body {
 
 .card-hero {
   background:
-    radial-gradient(circle at 92% 8%, rgba(52, 211, 153, 0.16), transparent 48%),
-    linear-gradient(155deg, #141f1c 0%, #13171a 60%, #171a1e 100%);
-  border: 1px solid rgba(52, 211, 153, 0.18);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 8px 24px rgba(0, 0, 0, 0.28);
+    radial-gradient(circle at 92% 10%, rgba(52, 211, 153, 0.22), transparent 46%),
+    radial-gradient(circle at 8% 95%, rgba(56, 189, 248, 0.15), transparent 48%),
+    linear-gradient(155deg, #12211e 0%, #12181f 62%, #161921 100%);
+  border: 1px solid rgba(52, 211, 153, 0.22);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 10px 26px rgba(0, 0, 0, 0.3);
   color: #f1f5f4;
   padding: 20px 18px;
 }
 
+.card-hero.hero-pocket {
+  background:
+    radial-gradient(circle at 90% 10%, rgba(34, 211, 238, 0.24), transparent 46%),
+    radial-gradient(circle at 10% 92%, rgba(167, 139, 250, 0.22), transparent 50%),
+    linear-gradient(155deg, #111d29 0%, #161626 60%, #191624 100%);
+  border-color: rgba(167, 139, 250, 0.26);
+}
+
+.card-hero.hero-debt {
+  background:
+    radial-gradient(circle at 90% 10%, rgba(251, 113, 133, 0.24), transparent 46%),
+    radial-gradient(circle at 10% 92%, rgba(245, 158, 11, 0.18), transparent 50%),
+    linear-gradient(155deg, #241419 0%, #1c1518 58%, #1b1714 100%);
+  border-color: rgba(251, 113, 133, 0.26);
+}
+
+.card-hero.hero-growth {
+  background:
+    radial-gradient(circle at 92% 10%, rgba(251, 191, 36, 0.23), transparent 46%),
+    radial-gradient(circle at 10% 92%, rgba(52, 211, 153, 0.2), transparent 50%),
+    linear-gradient(155deg, #152119 0%, #191d16 58%, #211c14 100%);
+  border-color: rgba(251, 191, 36, 0.26);
+}
+
+.card-hero.hero-trip {
+  background:
+    radial-gradient(circle at 90% 10%, rgba(244, 114, 182, 0.25), transparent 46%),
+    radial-gradient(circle at 10% 92%, rgba(129, 140, 248, 0.22), transparent 50%),
+    linear-gradient(155deg, #221426 0%, #181628 60%, #151929 100%);
+  border-color: rgba(244, 114, 182, 0.28);
+}
+
 [data-theme='light'] .card-hero {
   background:
-    radial-gradient(circle at 92% 8%, rgba(52, 211, 153, 0.22), transparent 48%),
-    linear-gradient(155deg, #162420 0%, #1a2126 100%);
+    radial-gradient(circle at 92% 10%, rgba(52, 211, 153, 0.24), transparent 48%),
+    radial-gradient(circle at 8% 95%, rgba(56, 189, 248, 0.16), transparent 48%),
+    linear-gradient(155deg, #142521 0%, #182129 100%);
   color: #f1f5f4;
+}
+
+[data-theme='light'] .card-hero.hero-pocket {
+  background:
+    radial-gradient(circle at 90% 10%, rgba(34, 211, 238, 0.26), transparent 48%),
+    radial-gradient(circle at 10% 92%, rgba(167, 139, 250, 0.24), transparent 50%),
+    linear-gradient(155deg, #132230 0%, #1c1a30 100%);
+}
+
+[data-theme='light'] .card-hero.hero-debt {
+  background:
+    radial-gradient(circle at 90% 10%, rgba(251, 113, 133, 0.26), transparent 48%),
+    radial-gradient(circle at 10% 92%, rgba(245, 158, 11, 0.2), transparent 50%),
+    linear-gradient(155deg, #2a171d 0%, #241b17 100%);
+}
+
+[data-theme='light'] .card-hero.hero-growth {
+  background:
+    radial-gradient(circle at 92% 10%, rgba(251, 191, 36, 0.24), transparent 48%),
+    radial-gradient(circle at 10% 92%, rgba(52, 211, 153, 0.22), transparent 50%),
+    linear-gradient(155deg, #16261d 0%, #241f16 100%);
+}
+
+[data-theme='light'] .card-hero.hero-trip {
+  background:
+    radial-gradient(circle at 90% 10%, rgba(244, 114, 182, 0.26), transparent 48%),
+    radial-gradient(circle at 10% 92%, rgba(129, 140, 248, 0.24), transparent 50%),
+    linear-gradient(155deg, #28182e 0%, #1a1e33 100%);
 }
 
 .hero-label {
@@ -244,8 +328,23 @@ body {
 }
 
 .pill.blue {
-  background: var(--primary-bg);
-  color: var(--primary);
+  background: var(--sky-bg);
+  color: var(--sky);
+}
+
+.pill.purple {
+  background: var(--purple-bg);
+  color: var(--purple);
+}
+
+.pill.gold {
+  background: var(--gold-bg);
+  color: var(--gold);
+}
+
+.pill.sakura {
+  background: var(--sakura-bg);
+  color: var(--sakura);
 }
 
 .grid-2 {
@@ -321,11 +420,39 @@ body {
 }
 
 .stat-val.blue {
-  color: var(--primary);
+  color: var(--sky);
 }
 
 .stat-val.amber {
   color: var(--amber);
+}
+
+.stat-val.purple {
+  color: var(--purple);
+}
+
+.stat-val.gold {
+  color: var(--gold);
+}
+
+.stat-cell.accent-sky {
+  background: radial-gradient(circle at 0% 0%, rgba(56, 189, 248, 0.09), transparent 62%);
+}
+
+.stat-cell.accent-coral {
+  background: radial-gradient(circle at 0% 0%, rgba(251, 113, 133, 0.09), transparent 62%);
+}
+
+.stat-cell.accent-emerald {
+  background: radial-gradient(circle at 0% 0%, rgba(52, 211, 153, 0.09), transparent 62%);
+}
+
+.stat-cell.accent-gold {
+  background: radial-gradient(circle at 0% 0%, rgba(251, 191, 36, 0.09), transparent 62%);
+}
+
+.stat-cell.accent-violet {
+  background: radial-gradient(circle at 0% 0%, rgba(167, 139, 250, 0.09), transparent 62%);
 }
 
 .section-head {
@@ -442,12 +569,33 @@ body {
   min-width: 0;
   padding: 12px 13px;
   border-radius: var(--radius-sm);
-  border: none;
-  background: var(--surface-2);
+  border: 1px solid rgba(56, 189, 248, 0.16);
+  background: linear-gradient(145deg, rgba(56, 189, 248, 0.09), var(--surface-2) 68%);
   color: var(--text);
   cursor: pointer;
   text-align: left;
+  transition: transform 0.12s ease, border-color 0.16s ease;
 }
+
+.preset-btn:nth-child(4n + 2) {
+  border-color: rgba(251, 191, 36, 0.18);
+  background: linear-gradient(145deg, rgba(251, 191, 36, 0.09), var(--surface-2) 68%);
+}
+
+.preset-btn:nth-child(4n + 3) {
+  border-color: rgba(167, 139, 250, 0.18);
+  background: linear-gradient(145deg, rgba(167, 139, 250, 0.09), var(--surface-2) 68%);
+}
+
+.preset-btn:nth-child(4n + 4) {
+  border-color: rgba(52, 211, 153, 0.18);
+  background: linear-gradient(145deg, rgba(52, 211, 153, 0.09), var(--surface-2) 68%);
+}
+
+.preset-btn:nth-child(4n + 1) .preset-amt { color: var(--sky); }
+.preset-btn:nth-child(4n + 2) .preset-amt { color: var(--gold); }
+.preset-btn:nth-child(4n + 3) .preset-amt { color: var(--purple); }
+.preset-btn:nth-child(4n + 4) .preset-amt { color: var(--green); }
 
 .preset-btn:active {
   transform: scale(0.97);
@@ -578,8 +726,24 @@ body {
   overflow: hidden;
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, #10b981, #34d399);
+  background: linear-gradient(90deg, #10b981, #38bdf8);
   transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.hero-pocket .progress-fill {
+  background: linear-gradient(90deg, #22d3ee, #a78bfa);
+}
+
+.hero-debt .progress-fill {
+  background: linear-gradient(90deg, #f59e0b, #fb7185);
+}
+
+.hero-growth .progress-fill {
+  background: linear-gradient(90deg, #34d399, #fbbf24);
+}
+
+.hero-trip .progress-fill {
+  background: linear-gradient(90deg, #818cf8, #f472b6);
 }
 
 .progress-fill::after {
@@ -714,7 +878,7 @@ body {
 }
 
 .nav-item.active {
-  color: var(--primary);
+  color: var(--tab-accent, var(--primary));
   font-weight: 700;
 }
 
@@ -724,10 +888,37 @@ body {
   top: 0;
   left: 50%;
   transform: translateX(-50%);
-  width: 24px;
-  height: 2.5px;
+  width: 28px;
+  height: 3px;
   border-radius: 0 0 999px 999px;
-  background: var(--primary);
+  background: var(--tab-accent, var(--primary));
+  box-shadow: 0 2px 10px var(--tab-accent, var(--primary));
+}
+
+.nav-item[data-tab='home'] { --tab-accent: var(--green); }
+.nav-item[data-tab='monthly'] { --tab-accent: var(--sky); }
+.nav-item[data-tab='pockets'] { --tab-accent: var(--purple); }
+.nav-item[data-tab='debt'] { --tab-accent: var(--rose); }
+.nav-item[data-tab='target'] { --tab-accent: var(--gold); }
+
+.pocket-item {
+  border-radius: var(--radius-sm);
+  padding: 12px 12px !important;
+  margin-bottom: 8px;
+  border: 1px solid color-mix(in srgb, var(--pocket-c, var(--sky)) 26%, transparent) !important;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--pocket-c, var(--sky)) 10%, var(--surface)), var(--surface) 70%);
+}
+
+.pocket-item:last-child {
+  margin-bottom: 0;
+}
+
+.pocket-item .pocket-bar {
+  width: 4px;
+  align-self: stretch;
+  min-height: 34px;
+  border-radius: 999px;
+  box-shadow: 0 0 10px color-mix(in srgb, var(--pocket-c, var(--sky)) 45%, transparent);
 }
 
 .nav-item:focus {
@@ -931,12 +1122,12 @@ body {
 .mini-progress-fill {
   height: 100%;
   border-radius: 999px;
-  background: var(--primary);
+  background: linear-gradient(90deg, var(--sky), var(--indigo));
   transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .mini-progress-fill.green {
-  background: var(--green);
+  background: linear-gradient(90deg, var(--green), var(--gold));
 }
 
 .chip-row {
@@ -1733,7 +1924,7 @@ body {
 .pl-progress {
   width: 100%;
   height: 8px;
-  accent-color: var(--primary);
+  accent-color: var(--rose);
 }
 
 .pl-table {

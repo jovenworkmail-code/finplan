@@ -747,26 +747,26 @@ export function MonthlyPage({ state, onUpdate, notify }) {
           </div>
 
           <div class="stat-strip rows-2">
-            <div class="stat-cell">
+            <div class="stat-cell accent-sky">
               <div class="stat-label">Pemasukan Diterima</div>
               <div class="stat-val blue">{formatIDR(summary.totalReceivedIncome, hidden)}</div>
               <div class="muted">Rencana {formatCompactIDR(summary.totalIncome, hidden)}</div>
             </div>
-            <div class="stat-cell">
+            <div class="stat-cell accent-coral">
               <div class="stat-label">Total Pengeluaran</div>
               <div class="stat-val red">{formatIDR(summary.totalExpense, hidden)}</div>
               <div class="muted">{summary.paidCount}/{summary.totalBillsCount} lunas</div>
             </div>
-            <div class="stat-cell">
+            <div class="stat-cell accent-emerald">
               <div class="stat-label">Sisa Uang Real</div>
               <div class={`stat-val ${summary.currentCashBalance >= 0 ? 'green' : 'red'}`}>
                 {formatIDR(summary.currentCashBalance, hidden)}
               </div>
               <div class="muted">Lunas {formatCompactIDR(summary.paidBillsTotal, hidden)}</div>
             </div>
-            <div class="stat-cell">
+            <div class="stat-cell accent-gold">
               <div class="stat-label">Proyeksi Sisa</div>
-              <div class={`stat-val ${summary.projectedRemainder >= 0 ? 'green' : 'red'}`}>
+              <div class={`stat-val ${summary.projectedRemainder >= 0 ? 'gold' : 'red'}`}>
                 {formatIDR(summary.projectedRemainder, hidden)}
               </div>
               <div class="muted">Tabung {formatCompactIDR(summary.savingsAllocation, hidden)}</div>

@@ -346,6 +346,7 @@ export function App() {
           <button
             key={t.id}
             type="button"
+            data-tab={t.id}
             class={`nav-item ${tab === t.id ? 'active' : ''}`}
             onClick={() => navigateTab(t.id)}
           >

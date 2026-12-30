@@ -164,10 +164,10 @@ export function DebtPage({ state, onUpdate, notify }) {
         {unknown === 0 && cashDash.totalRemainingAll === 0 ? <div class="pill green">Tidak ada kewajiban pinjaman tunai</div> :
           cashDash.debtFreeMonth && <div class="muted">Jadwal selesai {monthLabel(cashDash.debtFreeMonth)}. Status lunas mengikuti pembayaran aktual.</div>}
       </div>
-      <div class="card card-hero">
+      <div class="card card-hero hero-debt">
         <div class="row-between">
           <span class="hero-label">Target selesai kontrak tercatat</span>
-          <span class="pill green">{Math.round(dash.progressPct * 100)}% terbayar</span>
+          <span class="pill gold">{Math.round(dash.progressPct * 100)}% terbayar</span>
         </div>
         <div class="hero-amount">
           {dash.debtFreeMonth ? monthLabel(dash.debtFreeMonth, true) : 'Sudah Bebas Utang'}

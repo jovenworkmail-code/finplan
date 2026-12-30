@@ -221,10 +221,10 @@ export function TargetPage({ state, onUpdate, notify }) {
 
       {subTab === 'invest' && (
         <>
-          <div class="card card-hero">
+          <div class="card card-hero hero-growth">
             <div class="row-between">
               <span class="hero-label">{goal.name} (Aktual)</span>
-              <span class={`pill ${pctGoal >= 100 ? 'green' : 'blue'}`}>{pctGoal}% terkumpul</span>
+              <span class={`pill ${pctGoal >= 100 ? 'green' : 'gold'}`}>{pctGoal}% terkumpul</span>
             </div>
             <div class="hero-amount">{formatIDR(actualBal, hidden)}</div>
             <div class="hero-sub">
@@ -436,10 +436,10 @@ export function TargetPage({ state, onUpdate, notify }) {
 
       {subTab === 'budget' && (
         <>
-          <div class="card card-hero">
+          <div class="card card-hero hero-trip">
             <div class="row-between">
               <span class="hero-label">{state.tripBudget.title}</span>
-              <span class={`pill ${trip.isSurplus ? 'green' : 'red'}`}>
+              <span class={`pill ${trip.isSurplus ? 'sakura' : 'red'}`}>
                 {trip.isSurplus ? 'SURPLUS' : 'KURANG'}
               </span>
             </div>
