@@ -43,6 +43,17 @@ export default defineConfig({
       }
     })
   ],
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('@firebase/firestore') || id.includes('firebase/firestore')) return 'firebase-firestore';
+          if (id.includes('@firebase/auth') || id.includes('firebase/auth')) return 'firebase-auth';
+          if (id.includes('@firebase/') || id.includes('firebase/')) return 'firebase-core';
+        }
+      }
+    }
+  },
   test: {
     environment: 'node'
   }

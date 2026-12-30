@@ -2,9 +2,21 @@ import { computeMonthSummary } from './engine/cashflow.js';
 import { todayIso } from './engine/format.js';
 import { useState, useEffect, useRef } from 'preact/hooks';
 import { FALLBACK_KEY, loadAppState, saveAppState, parseBackup, normalizeState, saveRecoverySnapshot, ensurePersistentStorage } from './store/db.js';
+import {
+  decideSyncAction,
+  fetchCloudDoc,
+  readSyncMeta,
+  signInWithGoogle,
+  signOutGoogle,
+  subscribeAuth,
+  subscribeCloudDoc,
+  writeCloudState,
+  writeSyncMeta
+} from './store/cloudSync.js';
 import { createDemoState, createEmptyState } from './store/defaults.js';
 import { shareOrBackupJson } from './store/export.js';
 import { Icon } from './components/Icons.jsx';
+import { Modal } from './components/Modal.jsx';
 import { PinGate } from './components/PinGate.jsx';
 import { HelpModal } from './components/HelpModal.jsx';
 import { HomePage } from './pages/HomePage.jsx';
@@ -32,8 +44,16 @@ export function App() {
   const [updateReady, setUpdateReady] = useState(false);
   const [importError, setImportError] = useState('');
   const [saveStatus, setSaveStatus] = useState('saved');
+  const [cloudUser, setCloudUser] = useState(null);
+  const [syncState, setSyncState] = useState({ status: 'idle', lastSyncedAt: '', error: '' });
+  const [syncConflict, setSyncConflict] = useState(null);
+  const [authBusy, setAuthBusy] = useState(false);
   const externalChange = useRef(false);
   const loadedState = useRef(null);
+  const stateRef = useRef(null);
+  const cloudUserRef = useRef(null);
+  const applyingRemoteRef = useRef(false);
+  const pushTimerRef = useRef(null);
   const [toast, setToast] = useState(null);
   const toastTimerRef = useRef(null);
   const importRef = useRef(null);
@@ -83,15 +103,182 @@ export function App() {
     }
   };
 
+  const pushToCloud = async (uid, targetState, forceRevision = 0) => {
+    const meta = readSyncMeta(uid);
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      writeSyncMeta(uid, { hasPendingLocal: true });
+      setSyncState({ status: 'offline', lastSyncedAt: meta.lastSyncedAt, error: '' });
+      return;
+    }
+    setSyncState((prev) => ({ ...prev, status: 'syncing', error: '' }));
+    try {
+      const nextRev = forceRevision || (meta.lastSyncedRevision || 0) + 1;
+      const saved = await writeCloudState(uid, targetState, nextRev);
+      setSyncState({ status: 'synced', lastSyncedAt: saved.updatedAt, error: '' });
+    } catch (err) {
+      writeSyncMeta(uid, { hasPendingLocal: true });
+      const offline = typeof navigator !== 'undefined' && !navigator.onLine;
+      setSyncState({
+        status: offline ? 'offline' : 'error',
+        lastSyncedAt: meta.lastSyncedAt,
+        error: offline ? '' : (err?.message || 'Gagal sinkron ke cloud')
+      });
+    }
+  };
+
+  const reconcileRemote = (uid, remoteDoc) => {
+    const localState = stateRef.current;
+    if (!localState) return;
+    const meta = readSyncMeta(uid);
+    const decision = decideSyncAction({
+      localState,
+      remoteDoc,
+      lastSyncedRevision: meta.lastSyncedRevision,
+      hasPendingLocal: meta.hasPendingLocal
+    });
+    if (decision.action === 'push') {
+      const baseRev = Math.max(meta.lastSyncedRevision, Number(remoteDoc?.revision) || 0);
+      pushToCloud(uid, localState, baseRev + 1);
+      return;
+    }
+    if (decision.action === 'pull') {
+      if (localState.onboarded) saveRecoverySnapshot(localState);
+      applyingRemoteRef.current = true;
+      const syncedAt = decision.updatedAt || new Date().toISOString();
+      writeSyncMeta(uid, {
+        lastSyncedRevision: decision.revision,
+        hasPendingLocal: false,
+        lastSyncedAt: syncedAt
+      });
+      if (!localState.onboarded) {
+        setUnlocked(!decision.remoteState.settings?.pinEnabled);
+      }
+      setState(normalizeState(decision.remoteState));
+      setSyncConflict(null);
+      setSyncState({ status: 'synced', lastSyncedAt: syncedAt, error: '' });
+      if (decision.reason === 'local_empty') {
+        notify('Data berhasil disinkronkan dari Cloud');
+      }
+      return;
+    }
+    if (decision.action === 'conflict') {
+      setSyncConflict({
+        remoteState: decision.remoteState,
+        revision: decision.revision,
+        updatedAt: decision.updatedAt
+      });
+      setSyncState((prev) => ({ ...prev, status: 'conflict', error: '' }));
+      return;
+    }
+    if (decision.action === 'invalid_remote') {
+      setSyncState((prev) => ({ ...prev, status: 'error', error: 'Data cloud tidak valid' }));
+      return;
+    }
+    const syncedAt = decision.updatedAt || meta.lastSyncedAt;
+    if (decision.revision) {
+      writeSyncMeta(uid, {
+        lastSyncedRevision: decision.revision,
+        hasPendingLocal: false,
+        lastSyncedAt: syncedAt
+      });
+    }
+    setSyncConflict(null);
+    setSyncState({ status: 'synced', lastSyncedAt: syncedAt, error: '' });
+  };
+
+  const handleGoogleSignIn = async () => {
+    setAuthBusy(true);
+    setImportError('');
+    try {
+      await signInWithGoogle();
+      notify('Berhasil masuk dengan akun Google');
+    } catch (err) {
+      if (err?.code !== 'auth/popup-closed-by-user' && err?.code !== 'auth/cancelled-popup-request') {
+        const msg = err?.code === 'auth/unauthorized-domain'
+          ? 'Domain belum didaftarkan di Firebase Authorized Domains.'
+          : (err?.message || 'Gagal masuk dengan Google.');
+        setImportError(msg);
+        notify(msg);
+      }
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleGoogleSignOut = async () => {
+    setAuthBusy(true);
+    try {
+      if (pushTimerRef.current) clearTimeout(pushTimerRef.current);
+      await signOutGoogle();
+      setSyncConflict(null);
+      setSyncState({ status: 'idle', lastSyncedAt: '', error: '' });
+      notify('Keluar dari akun Google. Data lokal tetap aman.');
+    } catch {
+      notify('Gagal keluar dari akun Google');
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleManualSync = async () => {
+    const user = cloudUserRef.current;
+    if (!user || !stateRef.current) return;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      setSyncState((prev) => ({ ...prev, status: 'offline' }));
+      notify('Sedang offline. Sync akan berjalan saat online.');
+      return;
+    }
+    setSyncState((prev) => ({ ...prev, status: 'syncing', error: '' }));
+    try {
+      const remoteDoc = await fetchCloudDoc(user.uid);
+      reconcileRemote(user.uid, remoteDoc);
+      notify('Sinkronisasi selesai');
+    } catch (err) {
+      setSyncState((prev) => ({ ...prev, status: 'error', error: err?.message || 'Gagal sync' }));
+      notify('Gagal menyinkronkan dengan cloud');
+    }
+  };
+
+  const resolveConflictWithCloud = () => {
+    const user = cloudUserRef.current;
+    if (!user || !syncConflict || !stateRef.current) return;
+    if (stateRef.current.onboarded) saveRecoverySnapshot(stateRef.current);
+    applyingRemoteRef.current = true;
+    const syncedAt = syncConflict.updatedAt || new Date().toISOString();
+    writeSyncMeta(user.uid, {
+      lastSyncedRevision: syncConflict.revision,
+      hasPendingLocal: false,
+      lastSyncedAt: syncedAt
+    });
+    setState(normalizeState(syncConflict.remoteState));
+    setSyncConflict(null);
+    setSyncState({ status: 'synced', lastSyncedAt: syncedAt, error: '' });
+    notify('Data Cloud diterapkan ke perangkat ini');
+  };
+
+  const resolveConflictWithLocal = () => {
+    const user = cloudUserRef.current;
+    if (!user || !syncConflict || !stateRef.current) return;
+    const nextRev = Math.max(readSyncMeta(user.uid).lastSyncedRevision, syncConflict.revision) + 1;
+    setSyncConflict(null);
+    pushToCloud(user.uid, stateRef.current, nextRev);
+    notify('Data perangkat ini diunggah ke Cloud');
+  };
+
   useEffect(() => {
     loadAppState().then((loaded) => {
       loadedState.current = loaded;
+      stateRef.current = loaded;
       setState(loaded);
       if (!loaded.settings.pinEnabled) {
         setUnlocked(true);
       }
     });
     ensurePersistentStorage().then(setStorageStatus);
+    const unsubAuth = subscribeAuth((user) => {
+      cloudUserRef.current = user;
+      setCloudUser(user);
+    });
     const onSwUpdate = () => setUpdateReady(true);
     const onExternalSave = (event) => {
       if (event.key !== FALLBACK_KEY) return;
@@ -101,13 +288,61 @@ export function App() {
     window.addEventListener('finplan-sw-update', onSwUpdate);
     window.addEventListener('storage', onExternalSave);
     return () => {
+      unsubAuth();
       window.removeEventListener('finplan-sw-update', onSwUpdate);
       window.removeEventListener('storage', onExternalSave);
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+      if (pushTimerRef.current) clearTimeout(pushTimerRef.current);
     };
   }, []);
 
+  const hasLoadedState = Boolean(state);
   useEffect(() => {
+    if (!cloudUser || !hasLoadedState) {
+      setSyncState({ status: 'idle', lastSyncedAt: '', error: '' });
+      setSyncConflict(null);
+      return;
+    }
+    const uid = cloudUser.uid;
+    const meta = readSyncMeta(uid);
+    setSyncState({
+      status: typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'syncing',
+      lastSyncedAt: meta.lastSyncedAt,
+      error: ''
+    });
+    const unsub = subscribeCloudDoc(
+      uid,
+      (remoteDoc) => reconcileRemote(uid, remoteDoc),
+      (err) => {
+        const offline = typeof navigator !== 'undefined' && !navigator.onLine;
+        setSyncState((prev) => ({
+          ...prev,
+          status: offline ? 'offline' : 'error',
+          error: offline ? '' : (err?.message || 'Gagal terhubung ke cloud')
+        }));
+      }
+    );
+    const onOnline = async () => {
+      try {
+        const remoteDoc = await fetchCloudDoc(uid);
+        reconcileRemote(uid, remoteDoc);
+      } catch {
+      }
+    };
+    const onOffline = () => {
+      setSyncState((prev) => ({ ...prev, status: 'offline', error: '' }));
+    };
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      unsub();
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, [cloudUser?.uid, hasLoadedState]);
+
+  useEffect(() => {
+    stateRef.current = state;
     if (!state || externalChange.current) return;
     document.documentElement.setAttribute('data-theme', state.settings.theme || 'dark');
     if (state === loadedState.current) return;
@@ -117,6 +352,23 @@ export function App() {
       (saved) => { if (active && !externalChange.current) setSaveStatus(saved ? 'saved' : 'error'); },
       () => { if (active && !externalChange.current) setSaveStatus('error'); }
     );
+    if (applyingRemoteRef.current) {
+      applyingRemoteRef.current = false;
+    } else if (cloudUserRef.current && state.onboarded && !syncConflict) {
+      const uid = cloudUserRef.current.uid;
+      writeSyncMeta(uid, { hasPendingLocal: true });
+      if (pushTimerRef.current) clearTimeout(pushTimerRef.current);
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        setSyncState((prev) => ({ ...prev, status: 'offline', error: '' }));
+      } else {
+        setSyncState((prev) => ({ ...prev, status: 'syncing', error: '' }));
+        pushTimerRef.current = setTimeout(() => {
+          if (cloudUserRef.current?.uid === uid && stateRef.current) {
+            pushToCloud(uid, stateRef.current);
+          }
+        }, 1200);
+      }
+    }
     return () => { active = false; };
   }, [state]);
 
@@ -191,9 +443,17 @@ export function App() {
           <button
             type="button"
             class="btn primary full"
+            disabled={authBusy}
+            onClick={handleGoogleSignIn}
+          >
+            {authBusy ? 'Menghubungkan Google...' : 'Masuk dengan Google (Sync Cloud)'}
+          </button>
+          <button
+            type="button"
+            class="btn full"
             onClick={() => replaceState({ ...createEmptyState('2027-01'), onboarded: true })}
           >
-            Mulai dari Kosong
+            Mulai dari Kosong (Lokal)
           </button>
           <button
             type="button"
@@ -245,6 +505,22 @@ export function App() {
         <div class="brand" style="cursor:pointer" onClick={() => navigateTab('home')}>
           <div class="brand-dot">F</div>
           <span>FinPlan</span>
+          {cloudUser && (
+            <span
+              class={`sync-dot ${syncState.status}`}
+              title={
+                syncState.status === 'synced'
+                  ? `Tersinkronisasi (${cloudUser.email})`
+                  : syncState.status === 'syncing'
+                    ? 'Menyinkronkan ke Cloud...'
+                    : syncState.status === 'offline'
+                      ? 'Offline · menunggu sinyal'
+                      : syncState.status === 'conflict'
+                        ? 'Perlu pilih versi data'
+                        : 'Gagal sinkronisasi'
+              }
+            />
+          )}
         </div>
         <div class="topbar-actions">
           <button
@@ -336,7 +612,19 @@ export function App() {
           {tab === 'debt' && <DebtPage state={state} onUpdate={updateState} notify={notify} />}
           {tab === 'target' && <TargetPage state={state} onUpdate={updateState} notify={notify} />}
           {tab === 'settings' && (
-            <SettingsPage state={state} onUpdate={updateState} onReplaceState={replaceState} storageStatus={storageStatus} notify={notify} />
+            <SettingsPage
+              state={state}
+              onUpdate={updateState}
+              onReplaceState={replaceState}
+              storageStatus={storageStatus}
+              cloudUser={cloudUser}
+              syncState={syncState}
+              authBusy={authBusy}
+              onGoogleSignIn={handleGoogleSignIn}
+              onGoogleSignOut={handleGoogleSignOut}
+              onManualSync={handleManualSync}
+              notify={notify}
+            />
           )}
         </div>
       </main>
@@ -357,6 +645,36 @@ export function App() {
       </nav>
 
       <HelpModal open={helpOpen} activeTab={tab} onClose={() => setHelpOpen(false)} />
+
+      <Modal open={Boolean(syncConflict)} title="Pilih Data Sinkronisasi" onClose={() => {}}>
+        {syncConflict && (
+          <div class="pl-stack">
+            <div class="muted">
+              Data di perangkat ini berbeda dengan data di Cloud ({cloudUser?.email}). Pilih versi yang ingin dipakai agar tidak ada data yang tertimpa tanpa izin.
+            </div>
+            <div class="pl-unsched">
+              <div class="row-between">
+                <span>Cloud terakhir diperbarui</span>
+                <b>{syncConflict.updatedAt ? syncConflict.updatedAt.slice(0, 16).replace('T', ' ') : 'Tersedia'}</b>
+              </div>
+              <div class="row-between">
+                <span>Transaksi tercatat di Cloud</span>
+                <b>{(syncConflict.remoteState?.transactions || []).length} item</b>
+              </div>
+              <div class="row-between">
+                <span>Transaksi di perangkat ini</span>
+                <b>{(state?.transactions || []).length} item</b>
+              </div>
+            </div>
+            <button type="button" class="btn primary full" onClick={resolveConflictWithCloud}>
+              Pakai Data Cloud (simpan cadangan lokal)
+            </button>
+            <button type="button" class="btn full" onClick={resolveConflictWithLocal}>
+              Pakai Data Perangkat Ini (unggah ke Cloud)
+            </button>
+          </div>
+        )}
+      </Modal>
 
       {toast && (
         <div class="toast" style="display:flex;align-items:center;gap:10px">

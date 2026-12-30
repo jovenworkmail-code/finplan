@@ -10,7 +10,19 @@ import { Modal } from '../components/Modal.jsx';
 import { ReportModal } from '../components/ReportModal.jsx';
 import { ReminderModal } from '../components/ReminderModal.jsx';
 
-export function SettingsPage({ state, onUpdate, onReplaceState, storageStatus = 'checking', notify }) {
+export function SettingsPage({
+  state,
+  onUpdate,
+  onReplaceState,
+  storageStatus = 'checking',
+  cloudUser = null,
+  syncState = { status: 'idle', lastSyncedAt: '', error: '' },
+  authBusy = false,
+  onGoogleSignIn,
+  onGoogleSignOut,
+  onManualSync,
+  notify
+}) {
   const fileRef = useRef(null);
   const { year } = parseYm(state.activeMonth);
   const summary = computeMonthSummary(state, state.activeMonth);
@@ -342,10 +354,71 @@ export function SettingsPage({ state, onUpdate, onReplaceState, storageStatus = 
     {
       id: 'data',
       icon: 'settings',
-      title: 'Laporan, Backup & Data',
-      sub: `Backup: ${state.settings.lastBackupAt ? state.settings.lastBackupAt.slice(0, 10) : 'Belum pernah'}`
+      title: 'Sync Cloud, Laporan & Backup',
+      sub: cloudUser
+        ? `Google Sync: ${cloudUser.email}`
+        : `Backup: ${state.settings.lastBackupAt ? state.settings.lastBackupAt.slice(0, 10) : 'Belum pernah'}`
     }
   ];
+
+  const syncLabel = !cloudUser
+    ? 'Belum terhubung'
+    : syncState.status === 'synced'
+      ? 'Tersinkronisasi'
+      : syncState.status === 'syncing'
+        ? 'Menyinkronkan...'
+        : syncState.status === 'offline'
+          ? 'Offline · menunggu sinyal'
+          : syncState.status === 'conflict'
+            ? 'Perlu pilih versi data'
+            : 'Gagal sinkronisasi';
+
+  const syncCard = (
+    <div class="card pl-stack">
+      <div class="row-between">
+        <h3 class="section-title">Sync Akun Google</h3>
+        <span class={`pl-badge ${!cloudUser ? 'muted' : syncState.status === 'synced' ? 'green' : syncState.status === 'error' ? 'red' : 'amber'}`}>
+          {syncLabel}
+        </span>
+      </div>
+      {cloudUser ? (
+        <>
+          <div class="sync-user-row">
+            {cloudUser.photoURL ? (
+              <img class="sync-avatar" src={cloudUser.photoURL} alt="" referrerPolicy="no-referrer" />
+            ) : (
+              <div class="sync-avatar-fallback">{(cloudUser.displayName || 'G')[0].toUpperCase()}</div>
+            )}
+            <div class="item-body">
+              <div class="item-title">{cloudUser.displayName}</div>
+              <div class="item-sub">
+                {cloudUser.email}
+                {syncState.lastSyncedAt ? ` · ${syncState.lastSyncedAt.slice(0, 16).replace('T', ' ')}` : ''}
+              </div>
+            </div>
+          </div>
+          {syncState.error && <div class="pl-notice">{syncState.error}</div>}
+          <div class="grid-2">
+            <button type="button" class="btn primary" disabled={authBusy || syncState.status === 'syncing'} onClick={onManualSync}>
+              Sync Sekarang
+            </button>
+            <button type="button" class="btn" disabled={authBusy} onClick={onGoogleSignOut}>
+              Keluar
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          <div class="muted">
+            Sinkronkan data otomatis antar HP dan laptop dengan akun Google. Tetap 100% bisa dipakai saat offline.
+          </div>
+          <button type="button" class="btn primary full" disabled={authBusy} onClick={onGoogleSignIn}>
+            {authBusy ? 'Menghubungkan Google...' : 'Masuk dengan Google'}
+          </button>
+        </>
+      )}
+    </div>
+  );
 
   const sectionTitles = {
     salary: 'Gaji & Arus Kas',
@@ -358,7 +431,9 @@ export function SettingsPage({ state, onUpdate, onReplaceState, storageStatus = 
   return (
     <>
       {section === 'menu' ? (
-        <div class="card">
+        <>
+          {syncCard}
+          <div class="card">
           <div class="section-head" style="margin-bottom:8px">
             <h3 class="section-title">Setelan</h3>
             <span class="muted">Pilih menu</span>
@@ -383,6 +458,7 @@ export function SettingsPage({ state, onUpdate, onReplaceState, storageStatus = 
             ))}
           </div>
         </div>
+        </>
       ) : (
         <div key={section} class="page-view swipe-right">
           <div class="settings-back-bar">
@@ -642,6 +718,7 @@ export function SettingsPage({ state, onUpdate, onReplaceState, storageStatus = 
 
           {section === 'data' && (
             <>
+              {syncCard}
               <div class="card">
                 <div class="section-head">
                   <h3 class="section-title">Backup & Laporan</h3>
