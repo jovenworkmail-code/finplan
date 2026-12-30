@@ -1619,15 +1619,15 @@ body {
 }
 
 .page-view.swipe-right > :not(.modal-backdrop) {
-  animation: slideFromRight 0.16s cubic-bezier(0.2, 0.9, 0.3, 1) backwards;
+  animation: slideFromRight 0.3s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 .page-view.swipe-left > :not(.modal-backdrop) {
-  animation: slideFromLeft 0.16s cubic-bezier(0.2, 0.9, 0.3, 1) backwards;
+  animation: slideFromLeft 0.3s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 .page-view.swipe-fade > :not(.modal-backdrop) {
-  animation: fadeIn 0.15s ease backwards;
+  animation: fadeIn 0.26s ease-out backwards;
 }
 
 .btn,
@@ -1684,8 +1684,8 @@ body {
 
 @keyframes slideFromRight {
   from {
-    opacity: 0.35;
-    transform: translateX(34px);
+    opacity: 0;
+    transform: translateX(42px);
   }
   to {
     opacity: 1;
@@ -1695,8 +1695,8 @@ body {
 
 @keyframes slideFromLeft {
   from {
-    opacity: 0.35;
-    transform: translateX(-34px);
+    opacity: 0;
+    transform: translateX(-42px);
   }
   to {
     opacity: 1;
@@ -1768,66 +1768,147 @@ body {
   }
 }
 
-@media (max-width: 390px) {
+@media (max-width: 430px) {
+  html,
+  body {
+    font-size: 13px;
+  }
+
   .topbar {
-    padding: calc(9px + var(--safe-top)) 16px 9px;
+    padding: calc(8px + var(--safe-top)) 15px 8px;
   }
 
   .main-content {
-    padding: 14px 16px 22px;
-    gap: 16px;
+    padding: 13px 14px 20px;
+    gap: 14px;
   }
 
   .card {
-    padding: 16px;
+    padding: 15px;
   }
 
   .card-hero {
-    padding: 18px 16px;
+    padding: 17px 15px;
+  }
+
+  .hero-label {
+    font-size: 10.5px;
   }
 
   .hero-amount {
-    font-size: 29px;
+    font-size: 25px;
+    margin: 6px 0 10px;
+  }
+
+  .hero-meta {
+    font-size: 12px;
+  }
+
+  .hero-sub {
+    font-size: 11px;
+  }
+
+  .section-title {
+    font-size: 13.5px;
+  }
+
+  .month-bar-label {
+    font-size: 14.5px;
   }
 
   .stat-cell {
-    padding: 14px;
+    padding: 12px 13px;
+  }
+
+  .stat-label {
+    font-size: 10.5px;
   }
 
   .stat-val {
-    font-size: 15px;
+    font-size: 13.5px;
   }
 
-  .preset-btn {
-    padding: 11px 12px;
-    gap: 6px;
-  }
-
-  .preset-name {
+  .item-title,
+  .item-amt,
+  .pl-rail-name,
+  .pl-rail-right strong {
     font-size: 12.5px;
   }
 
+  .item-sub,
+  .muted,
+  .pl-subnote,
+  .pl-kpi-sub,
+  .pl-rail-right small {
+    font-size: 11px;
+  }
+
+  .pl-breakdown,
+  .pl-unsched-head,
+  .pl-month-nav {
+    font-size: 12px;
+  }
+
+  .pl-kpi-val {
+    font-size: 13.5px;
+  }
+
+  .pl-kpi-label,
+  .pl-rail-date {
+    font-size: 10.5px;
+  }
+
+  .pill,
+  .pl-badge {
+    font-size: 10px;
+    padding: 3px 8px;
+  }
+
+  .btn,
+  .seg-btn,
+  .link-btn,
+  .filter-tab,
+  .pl-scope-btn {
+    font-size: 12px;
+  }
+
+  .kanban-name {
+    font-size: 12px;
+  }
+
+  .kanban-amt {
+    font-size: 13px;
+  }
+
+  .preset-btn {
+    padding: 10px 11px;
+    gap: 5px;
+  }
+
+  .preset-name {
+    font-size: 12px;
+  }
+
   .preset-amt {
-    font-size: 11.5px;
+    font-size: 11px;
   }
 
   .input,
   .select {
     padding: 10px 11px;
-    font-size: 13.5px;
   }
 
   .data-table {
-    font-size: 11px;
+    font-size: 10.5px;
   }
 
   .data-table th,
   .data-table td {
-    padding: 7px 4px;
+    padding: 6px 4px;
   }
 
   .compact-table td:first-child {
-    max-width: 128px;
+    max-width: 122px;
     overflow: hidden;
     text-overflow: ellipsis;
   }
@@ -2346,4 +2427,43 @@ body {
   color: var(--text);
   margin: 0 0 12px;
   cursor: pointer;
+}
+
+@media (max-width: 430px) {
+  .pl-rail-name,
+  .pl-rail-right strong {
+    font-size: 12.5px;
+  }
+
+  .pl-breakdown,
+  .pl-unsched-head,
+  .pl-month-nav,
+  .pl-scope-btn,
+  .pl-check-row {
+    font-size: 12px;
+  }
+
+  .pl-kpi-val {
+    font-size: 13.5px;
+  }
+
+  .pl-kpi-label,
+  .pl-rail-date,
+  .pl-rail-month {
+    font-size: 10.5px;
+  }
+
+  .pl-subnote,
+  .pl-kpi-sub,
+  .pl-rail-right small,
+  .pl-unsched-summary,
+  .pl-unsched-list,
+  .pl-notice {
+    font-size: 11px;
+  }
+
+  .pl-badge {
+    font-size: 10px;
+    padding: 3px 8px;
+  }
 }
