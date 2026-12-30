@@ -37,6 +37,7 @@ export function SettingsPage({ state, onUpdate, onReplaceState, storageStatus = 
   const [rMode, setRMode] = useState('fixed');
   const [rAmt, setRAmt] = useState('');
   const [rDue, setRDue] = useState('10');
+  const [rDueConfirmed, setRDueConfirmed] = useState(true);
   const [rStart, setRStart] = useState(state.activeMonth);
   const [rEnd, setREnd] = useState('');
   const [rIcon, setRIcon] = useState('');
@@ -143,6 +144,7 @@ export function SettingsPage({ state, onUpdate, onReplaceState, storageStatus = 
     setRMode('fixed');
     setRAmt('');
     setRDue('10');
+    setRDueConfirmed(true);
     setRStart(state.activeMonth);
     setREnd('');
     setRIcon('');
@@ -156,6 +158,7 @@ export function SettingsPage({ state, onUpdate, onReplaceState, storageStatus = 
     setRMode(r.mode || 'fixed');
     setRAmt(String(r.mode === 'per_day' ? (r.dailyAmount || 0) : (r.amount || 0)));
     setRDue(String(r.dueDay || 10));
+    setRDueConfirmed(typeof r.dueConfirmed === 'boolean' ? r.dueConfirmed : Boolean(r.dueDay && Number(r.dueDay) !== 1));
     setRStart(r.startMonth || state.activeMonth);
     setREnd(r.endMonth || '');
     setRIcon(r.icon || '');
@@ -171,6 +174,7 @@ export function SettingsPage({ state, onUpdate, onReplaceState, storageStatus = 
       category: rCat,
       mode: rMode,
       dueDay: Math.max(1, Math.min(31, Number(rDue) || 10)),
+      dueConfirmed: Boolean(rDueConfirmed),
       startMonth: rStart.trim() || state.activeMonth,
       endMonth: rEnd.trim() || '',
       icon: rIcon || ''
@@ -760,6 +764,12 @@ export function SettingsPage({ state, onUpdate, onReplaceState, storageStatus = 
               <input class="input" type="number" min="1" max="31" value={rDue} onInput={(e) => setRDue(e.target.value)} />
             </div>
           </div>
+          {rCat !== 'Biaya Hidup' && rCat !== 'Dana Darurat' && (
+            <label class="pl-check-row">
+              <input type="checkbox" checked={rDueConfirmed} onChange={(e) => setRDueConfirmed(e.target.checked)} />
+              Tanggal jatuh tempo sudah pasti
+            </label>
+          )}
           <div class="grid-2">
             <div class="field">
               <label>Mulai (YYYY-MM)</label>

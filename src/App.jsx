@@ -1,3 +1,5 @@
+import { computeMonthSummary } from './engine/cashflow.js';
+import { todayIso } from './engine/format.js';
 import { useState, useEffect, useRef } from 'preact/hooks';
 import { FALLBACK_KEY, loadAppState, saveAppState, parseBackup, normalizeState, saveRecoverySnapshot, ensurePersistentStorage } from './store/db.js';
 import { createDemoState, createEmptyState } from './store/defaults.js';
@@ -16,7 +18,7 @@ const TABS = [
   { id: 'home', label: 'Beranda', icon: 'home' },
   { id: 'monthly', label: 'Bulanan', icon: 'calendar' },
   { id: 'pockets', label: 'Kantong', icon: 'wallet' },
-  { id: 'debt', label: 'Utang', icon: 'debt' },
+  { id: 'debt', label: 'Tagihan', icon: 'debt' },
   { id: 'target', label: 'Tabungan', icon: 'target' }
 ];
 
@@ -28,7 +30,6 @@ export function App() {
   const [helpOpen, setHelpOpen] = useState(false);
   const [storageStatus, setStorageStatus] = useState('checking');
   const [updateReady, setUpdateReady] = useState(false);
-  const [debtPanel, setDebtPanel] = useState(null);
   const [importError, setImportError] = useState('');
   const [saveStatus, setSaveStatus] = useState('saved');
   const externalChange = useRef(false);
@@ -136,7 +137,21 @@ export function App() {
       notify('Data berubah di tab lain. Muat ulang sebelum mengedit.');
       return;
     }
-    setState((prev) => (prev ? updater(prev) : prev));
+    setState((prev) => {
+      if (!prev) return prev;
+      const next = updater(prev);
+      const anchor = prev.settings.payLaterCashAnchor;
+      if (next === prev || !anchor || anchor.needsConfirmation || anchor !== next.settings.payLaterCashAnchor ||
+        (prev.months === next.months && prev.transactions === next.transactions && prev.recurring === next.recurring &&
+          prev.debts === next.debts && prev.settings === next.settings && prev.payLaterPlatforms === next.payLaterPlatforms)) return next;
+      const ym = todayIso().slice(0, 7);
+      const actualNet = (state) => {
+        const { receivedIncome, paidBillsTotal, unplannedTotal } = computeMonthSummary(state, ym);
+        return receivedIncome - paidBillsTotal - unplannedTotal;
+      };
+      if (actualNet(prev) === actualNet(next)) return next;
+      return { ...next, settings: { ...next.settings, payLaterCashAnchor: { ...anchor, needsConfirmation: true } } };
+    });
   };
 
   const replaceState = (next, options = {}) => {
@@ -315,10 +330,10 @@ export function App() {
         )}
 
         <div key={tab} class={`page-view swipe-${tabDir}`}>
-          {tab === 'home' && <HomePage state={state} onUpdate={updateState} onNavigate={navigateTab} onOpenPayLater={(month) => { setDebtPanel({ month }); navigateTab('debt'); }} notify={notify} />}
+          {tab === 'home' && <HomePage state={state} onUpdate={updateState} onNavigate={navigateTab} notify={notify} />}
           {tab === 'monthly' && <MonthlyPage state={state} onUpdate={updateState} notify={notify} />}
           {tab === 'pockets' && <PocketsPage state={state} onUpdate={updateState} notify={notify} />}
-          {tab === 'debt' && <DebtPage state={state} initialPanel={debtPanel} onUpdate={updateState} notify={notify} />}
+          {tab === 'debt' && <DebtPage state={state} onUpdate={updateState} notify={notify} />}
           {tab === 'target' && <TargetPage state={state} onUpdate={updateState} notify={notify} />}
           {tab === 'settings' && (
             <SettingsPage state={state} onUpdate={updateState} onReplaceState={replaceState} storageStatus={storageStatus} notify={notify} />
@@ -332,7 +347,7 @@ export function App() {
             key={t.id}
             type="button"
             class={`nav-item ${tab === t.id ? 'active' : ''}`}
-            onClick={() => { if (t.id === 'debt') setDebtPanel(null); navigateTab(t.id); }}
+            onClick={() => navigateTab(t.id)}
           >
             <Icon name={t.icon} size={20} />
             <span>{t.label}</span>

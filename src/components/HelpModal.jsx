@@ -48,7 +48,7 @@ const HELP_GUIDES = {
     ]
   },
   debt: {
-    label: 'Utang',
+    label: 'Tagihan',
     summary: 'Pantau target bebas utang, tren penurunan cicilan 6 bulan ke depan, dan simulasi sebelum tarik pinjaman baru.',
     steps: [
       'Cek kartu paling atas untuk melihat bulan target bebas utang (Rp0) dan total sisa cicilan.',

@@ -1,5 +1,4 @@
 import { setPayLaterPaid } from '../engine/paylater.js';
-import { PayLaterForecast } from '../components/PayLater.jsx';
 import { useState } from 'preact/hooks';
 import { computeMonthSummary, computeYearSummary } from '../engine/cashflow.js';
 import { computeDebtDashboard } from '../engine/debt.js';
@@ -19,7 +18,7 @@ import { Modal } from '../components/Modal.jsx';
 import { ReminderModal } from '../components/ReminderModal.jsx';
 import { useDragTick } from '../components/useDragTick.js';
 
-export function HomePage({ state, onUpdate, onNavigate, onOpenPayLater, notify }) {
+export function HomePage({ state, onUpdate, onNavigate, notify }) {
   const ym = state.activeMonth;
   const hidden = state.settings.privacyMode;
   const summary = computeMonthSummary(state, ym);
@@ -228,7 +227,6 @@ export function HomePage({ state, onUpdate, onNavigate, onOpenPayLater, notify }
         )}
       </div>
 
-      <PayLaterForecast state={state} onUpdate={onUpdate} onOpenPayLater={onOpenPayLater} />
       <div class="stat-strip">
         <div class="stat-cell" onClick={() => onNavigate('monthly')}>
           <div class="stat-label">Progres Tagihan</div>

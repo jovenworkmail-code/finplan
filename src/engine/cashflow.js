@@ -81,6 +81,7 @@ export function buildMonthEntries(state, ym) {
       amount: typeof extraState.actualAmount === 'number' ? extraState.actualAmount : planned,
       plannedAmount: planned,
       received: typeof extraState.received === 'boolean' ? extraState.received : Boolean(extra.received),
+      receiveDate: extra.receiveDate || '',
       source: 'extra',
       note: extra.note || ''
     });
@@ -96,10 +97,14 @@ export function buildMonthEntries(state, ym) {
     const st = itemStates[entryId] || {};
     const plannedAmount = inst.amount;
     const effectiveAmount = typeof st.actualAmount === 'number' ? st.actualAmount : plannedAmount;
+    const dueConfirmed = typeof debt.dueConfirmed === 'boolean'
+      ? debt.dueConfirmed
+      : Boolean(debt.dueDate || (debt.dueDay && Number(debt.dueDay) !== 1));
     expenses.push({
       id: entryId,
       refId: debt.id,
       source: 'debt',
+      scheduleType: 'scheduled',
       category: 'Utang & Cicilan',
       name: `${debt.name} (${inst.installmentNumber}/${inst.tenor})`,
       plannedAmount,
@@ -107,6 +112,8 @@ export function buildMonthEntries(state, ym) {
       amount: effectiveAmount,
       paid: Boolean(st.paid),
       dueDay: debt.dueDay || 1,
+      dueDate: debt.dueDate || '',
+      dueConfirmed,
       icon: debt.icon || '',
       note: debt.note || `${debt.provider || 'Cicilan'}`
     });
@@ -119,17 +126,29 @@ export function buildMonthEntries(state, ym) {
     const entryId = `rec:${rec.id}`;
     const st = itemStates[entryId] || {};
     const effectiveAmount = typeof st.actualAmount === 'number' ? st.actualAmount : plannedAmount;
+    const category = rec.category || 'Rutin Wajib';
+    const scheduleType = rec.scheduleType || (
+      category === 'Biaya Hidup' ? 'flexible'
+        : category === 'Dana Darurat' ? 'locked'
+          : 'scheduled'
+    );
+    const dueConfirmed = typeof rec.dueConfirmed === 'boolean'
+      ? rec.dueConfirmed
+      : Boolean(rec.dueDate || (rec.dueDay && Number(rec.dueDay) !== 1));
     expenses.push({
       id: entryId,
       refId: rec.id,
       source: 'recurring',
-      category: rec.category || 'Rutin Wajib',
+      scheduleType,
+      category,
       name: rec.name,
       plannedAmount,
       actualAmount: st.actualAmount ?? null,
       amount: effectiveAmount,
       paid: Boolean(st.paid),
       dueDay: rec.dueDay || 10,
+      dueDate: rec.dueDate || '',
+      dueConfirmed,
       icon: rec.icon || '',
       note: rec.note || ''
     });
@@ -141,17 +160,29 @@ export function buildMonthEntries(state, ym) {
     const st = itemStates[entryId] || {};
     const plannedAmount = Number(custom.amount) || 0;
     const effectiveAmount = typeof st.actualAmount === 'number' ? st.actualAmount : plannedAmount;
+    const category = custom.category || 'Biaya Hidup';
+    const scheduleType = custom.scheduleType || (
+      category === 'Biaya Hidup' ? 'flexible'
+        : category === 'Dana Darurat' ? 'locked'
+          : 'scheduled'
+    );
+    const dueConfirmed = typeof custom.dueConfirmed === 'boolean'
+      ? custom.dueConfirmed
+      : Boolean(custom.dueDate || (custom.dueDay && Number(custom.dueDay) !== 1));
     expenses.push({
       id: entryId,
       refId: custom.id,
       source: 'custom',
-      category: custom.category || 'Biaya Hidup',
+      scheduleType,
+      category,
       name: custom.name,
       plannedAmount,
       actualAmount: st.actualAmount ?? null,
       amount: effectiveAmount,
       paid: Boolean(st.paid),
       dueDay: custom.dueDay || 15,
+      dueDate: custom.dueDate || '',
+      dueConfirmed,
       icon: custom.icon || '',
       note: custom.note || ''
     });

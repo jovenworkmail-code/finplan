@@ -191,7 +191,7 @@ export function PocketsPage({ state, onUpdate, notify }) {
 
       {state.payLaterPlatforms?.length > 0 && <div class="card pl-stack">
         <div class="row-between"><strong>Cadangan PayLater</strong><b>{formatIDR(bills.reserve, hidden)}</b></div>
-        <div class="muted">Belum dicadangkan {formatIDR(bills.uncovered, hidden)} · Ubah di Utang, tab PayLater.</div>
+        <div class="muted">Belum dicadangkan {formatIDR(bills.uncovered, hidden)} · Ubah di Tagihan → PayLater.</div>
       </div>}
       <div class="card card-hero">
         <div class="row-between">

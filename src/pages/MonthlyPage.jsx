@@ -42,6 +42,7 @@ export function MonthlyPage({ state, onUpdate, notify }) {
   const [incomeModal, setIncomeModal] = useState(false);
   const [incName, setIncName] = useState('');
   const [incAmt, setIncAmt] = useState('');
+  const [incDate, setIncDate] = useState('');
 
   const [itemModal, setItemModal] = useState(false);
   const [itemName, setItemName] = useState('');
@@ -49,6 +50,7 @@ export function MonthlyPage({ state, onUpdate, notify }) {
   const [itemCat, setItemCat] = useState('Rutin Wajib');
   const [itemType, setItemType] = useState('month_only');
   const [itemDue, setItemDue] = useState('1');
+  const [itemDueConfirmed, setItemDueConfirmed] = useState(true);
   const [itemIcon, setItemIcon] = useState('');
 
   const [txModal, setTxModal] = useState(false);
@@ -71,6 +73,7 @@ export function MonthlyPage({ state, onUpdate, notify }) {
   const [editAmt, setEditAmt] = useState('');
   const [editMode, setEditMode] = useState('fixed');
   const [editDue, setEditDue] = useState('1');
+  const [editDueConfirmed, setEditDueConfirmed] = useState(true);
   const [editStart, setEditStart] = useState('');
   const [editEnd, setEditEnd] = useState('');
   const [editIcon, setEditIcon] = useState('');
@@ -78,6 +81,7 @@ export function MonthlyPage({ state, onUpdate, notify }) {
   const [editIncome, setEditIncome] = useState(null);
   const [editIncName, setEditIncName] = useState('');
   const [editIncAmt, setEditIncAmt] = useState('');
+  const [editIncDate, setEditIncDate] = useState('');
   const [reportOpen, setReportOpen] = useState(false);
 
   const [payLaterEditor, setPayLaterEditor] = useState(null);
@@ -96,6 +100,7 @@ export function MonthlyPage({ state, onUpdate, notify }) {
       setEditMode(rec?.mode || 'fixed');
       setEditAmt(String(rec?.mode === 'per_day' ? (rec?.dailyAmount || 0) : (rec?.amount || exp.plannedAmount)));
       setEditDue(String(rec?.dueDay || exp.dueDay || 10));
+      setEditDueConfirmed(typeof rec?.dueConfirmed === 'boolean' ? rec.dueConfirmed : Boolean(exp.dueConfirmed));
       setEditStart(rec?.startMonth || '');
       setEditEnd(rec?.endMonth || '');
       setEditIcon(rec?.icon || '');
@@ -105,6 +110,7 @@ export function MonthlyPage({ state, onUpdate, notify }) {
       setEditMode('fixed');
       setEditAmt(String(exp.plannedAmount));
       setEditDue(String(exp.dueDay || 15));
+      setEditDueConfirmed(Boolean(exp.dueConfirmed));
       setEditStart('');
       setEditEnd('');
       setEditIcon(exp.icon || '');
@@ -125,6 +131,7 @@ export function MonthlyPage({ state, onUpdate, notify }) {
             name: editName.trim(),
             category: editCat,
             dueDay: Math.max(1, Math.min(31, Number(editDue) || 10)),
+            dueConfirmed: Boolean(editDueConfirmed),
             startMonth: editStart.trim() || r.startMonth,
             endMonth: editEnd.trim() || '',
             icon: editIcon || ''
@@ -150,7 +157,15 @@ export function MonthlyPage({ state, onUpdate, notify }) {
               ...m,
               customItems: (m.customItems || []).map((c) =>
                 c.id === editActual.refId
-                  ? { ...c, name: editName.trim(), category: editCat, amount: num, dueDay: Math.max(1, Math.min(31, Number(editDue) || 15)), icon: editIcon || '' }
+                  ? {
+                      ...c,
+                      name: editName.trim(),
+                      category: editCat,
+                      amount: num,
+                      dueDay: Math.max(1, Math.min(31, Number(editDue) || 15)),
+                      dueConfirmed: Boolean(editDueConfirmed),
+                      icon: editIcon || ''
+                    }
                   : c
               )
             }
@@ -177,6 +192,7 @@ export function MonthlyPage({ state, onUpdate, notify }) {
     setEditIncome(inc);
     setEditIncName(inc.name);
     setEditIncAmt(String(inc.amount));
+    setEditIncDate(inc.receiveDate || '');
   };
 
   const saveIncomeEdit = (e) => {
@@ -209,7 +225,7 @@ export function MonthlyPage({ state, onUpdate, notify }) {
             [ym]: {
               ...m,
               extraIncomes: (m.extraIncomes || []).map((x) =>
-                x.id === editIncome.id ? { ...x, name: editIncName.trim(), amount: amt } : x
+                x.id === editIncome.id ? { ...x, name: editIncName.trim(), amount: amt, receiveDate: editIncDate || '' } : x
               )
             }
           }
@@ -330,7 +346,7 @@ export function MonthlyPage({ state, onUpdate, notify }) {
             ...m,
             extraIncomes: [
               ...(m.extraIncomes || []),
-              { id: `inc-${Date.now()}`, name: incName.trim(), amount: amt }
+              { id: `inc-${Date.now()}`, name: incName.trim(), amount: amt, receiveDate: incDate || '' }
             ]
           }
         }
@@ -338,6 +354,7 @@ export function MonthlyPage({ state, onUpdate, notify }) {
     });
     setIncName('');
     setIncAmt('');
+    setIncDate('');
     setIncomeModal(false);
     notify('Pemasukan tambahan disimpan');
   };
@@ -376,6 +393,7 @@ export function MonthlyPage({ state, onUpdate, notify }) {
             amount: amt,
             startMonth: ym,
             dueDay: Number(itemDue) || 10,
+            dueConfirmed: Boolean(itemDueConfirmed),
             icon: itemIcon || ''
           }
         ]
@@ -398,6 +416,7 @@ export function MonthlyPage({ state, onUpdate, notify }) {
                   category: itemCat,
                   amount: amt,
                   dueDay: Number(itemDue) || 15,
+                  dueConfirmed: Boolean(itemDueConfirmed),
                   icon: itemIcon || ''
                 }
               ]
@@ -409,6 +428,7 @@ export function MonthlyPage({ state, onUpdate, notify }) {
     }
     setItemName('');
     setItemAmt('');
+    setItemDueConfirmed(true);
     setItemIcon('');
     setItemModal(false);
   };
@@ -712,7 +732,7 @@ export function MonthlyPage({ state, onUpdate, notify }) {
         </button>
       </div>
 
-      {viewMode === 'month' && <PayLaterForecast state={state} onUpdate={onUpdate} mode="monthly" />}
+      {viewMode === 'month' && <PayLaterForecast state={state} mode="monthly" />}
       {payLaterEditor && <PayLaterBillEditor state={state} platform={payLaterEditor} ym={ym} onUpdate={onUpdate} notify={notify} onClose={() => setPayLaterEditor(null)} />}
       {viewMode === 'month' ? (
         <>
@@ -1040,6 +1060,10 @@ export function MonthlyPage({ state, onUpdate, notify }) {
             <label>Nominal (Rp)</label>
             <input class="input" type="number" inputMode="numeric" value={incAmt} onInput={(e) => setIncAmt(e.target.value)} placeholder="1500000" required />
           </div>
+          <div class="field">
+            <label>Tanggal Cair (opsional)</label>
+            <input class="input" type="date" value={incDate} onInput={(e) => setIncDate(e.target.value)} />
+          </div>
           <button type="submit" class="btn primary full">Simpan Pemasukan</button>
         </form>
       </Modal>
@@ -1068,6 +1092,12 @@ export function MonthlyPage({ state, onUpdate, notify }) {
               <input class="input" type="number" min="1" max="31" value={itemDue} onInput={(e) => setItemDue(e.target.value)} />
             </div>
           </div>
+          {itemCat !== 'Biaya Hidup' && itemCat !== 'Dana Darurat' && (
+            <label class="pl-check-row">
+              <input type="checkbox" checked={itemDueConfirmed} onChange={(e) => setItemDueConfirmed(e.target.checked)} />
+              Tanggal jatuh tempo sudah pasti
+            </label>
+          )}
           <div class="field">
             <label>Berlaku Untuk</label>
             <select class="select" value={itemType} onChange={(e) => setItemType(e.target.value)}>
@@ -1181,7 +1211,7 @@ export function MonthlyPage({ state, onUpdate, notify }) {
                 </div>
                 {editActual.source === 'debt' && (
                   <div class="muted" style="margin-bottom:10px">
-                    Untuk mengubah tenor atau cicilan permanen, edit dari tab Utang.
+                    Untuk mengubah tenor atau cicilan permanen, edit dari tab Tagihan.
                   </div>
                 )}
                 <div class="row">
@@ -1207,6 +1237,12 @@ export function MonthlyPage({ state, onUpdate, notify }) {
                     <input class="input" type="number" min="1" max="31" value={editDue} onInput={(e) => setEditDue(e.target.value)} />
                   </div>
                 </div>
+                {editCat !== 'Biaya Hidup' && editCat !== 'Dana Darurat' && (
+                  <label class="pl-check-row">
+                    <input type="checkbox" checked={editDueConfirmed} onChange={(e) => setEditDueConfirmed(e.target.checked)} />
+                    Tanggal jatuh tempo sudah pasti
+                  </label>
+                )}
                 <div class="field">
                   <label>Kategori</label>
                   <select class="select" value={editCat} onChange={(e) => setEditCat(e.target.value)}>
@@ -1255,6 +1291,12 @@ export function MonthlyPage({ state, onUpdate, notify }) {
               <label>Nominal (Rp)</label>
               <input class="input" type="number" inputMode="numeric" value={editIncAmt} onInput={(e) => setEditIncAmt(e.target.value)} required={editIncome.source === 'extra'} />
             </div>
+            {editIncome.source === 'extra' && (
+              <div class="field">
+                <label>Tanggal Cair (opsional)</label>
+                <input class="input" type="date" value={editIncDate} onInput={(e) => setEditIncDate(e.target.value)} />
+              </div>
+            )}
             {editIncome.source === 'salary' && (
               <div class="muted" style="margin-bottom:10px">
                 Hanya berlaku untuk bulan {monthLabel(ym)}. Kosongkan lalu Simpan untuk kembali ke gaji standar.

@@ -7,10 +7,10 @@ import { BrandIcon, IconPicker } from '../components/BrandIcon.jsx';
 import { Modal } from '../components/Modal.jsx';
 import { ReminderModal } from '../components/ReminderModal.jsx';
 
-export function DebtPage({ state, initialPanel, onUpdate, notify }) {
+export function DebtPage({ state, onUpdate, notify }) {
   const ym = state.activeMonth;
   const hidden = state.settings.privacyMode;
-  const [panel, setPanel] = useState(initialPanel || state.payLaterPlatforms?.length ? 'paylater' : 'loan');
+  const [panel, setPanel] = useState(state.payLaterPlatforms?.length ? 'paylater' : 'loan');
   const dash = computeDebtDashboard(state.debts, ym, state.months);
   const cashLoans = state.debts.filter((d) => d.debtKind === 'cashLoan');
   const unknown = state.debts.filter((d) => !d.debtKind || d.debtKind === 'unclassified').length;
@@ -52,6 +52,7 @@ export function DebtPage({ state, initialPanel, onUpdate, notify }) {
   const [dTenor, setDTenor] = useState('3');
   const [dStart, setDStart] = useState(ym);
   const [dDue, setDDue] = useState('1');
+  const [dDueConfirmed, setDDueConfirmed] = useState(true);
   const [dKind, setDKind] = useState('cashLoan');
   const [dIcon, setDIcon] = useState('');
 
@@ -64,6 +65,7 @@ export function DebtPage({ state, initialPanel, onUpdate, notify }) {
     setDTenor('3');
     setDStart(ym);
     setDDue('1');
+    setDDueConfirmed(true);
     setDIcon('');
     setDKind('cashLoan');
     setAddModal(true);
@@ -78,6 +80,7 @@ export function DebtPage({ state, initialPanel, onUpdate, notify }) {
     setDTenor(String(d.tenor || 1));
     setDStart(d.startMonth || ym);
     setDDue(String(d.dueDay || 1));
+    setDDueConfirmed(typeof d.dueConfirmed === 'boolean' ? d.dueConfirmed : Boolean(d.dueDay && Number(d.dueDay) !== 1));
     setDIcon(d.icon || '');
     setDKind(d.debtKind || 'unclassified');
     setAddModal(true);
@@ -96,6 +99,7 @@ export function DebtPage({ state, initialPanel, onUpdate, notify }) {
       tenor,
       startMonth: dStart.trim() || ym,
       dueDay: Math.max(1, Math.min(31, Number(dDue) || 1)),
+      dueConfirmed: Boolean(dDueConfirmed),
       debtKind: dKind,
       icon: dIcon || ''
     };
@@ -148,7 +152,7 @@ export function DebtPage({ state, initialPanel, onUpdate, notify }) {
         <button class={`seg-btn ${panel === 'paylater' ? 'active' : ''}`} onClick={() => setPanel('paylater')}>PayLater</button>
         <button class={`seg-btn ${panel === 'loan' ? 'active' : ''}`} onClick={() => setPanel('loan')}>Pinjaman</button>
       </div>
-      {panel === 'paylater' ? <PayLaterCenter state={state} initialMonth={initialPanel?.month} onUpdate={onUpdate} notify={notify} /> : <>
+      {panel === 'paylater' ? <PayLaterCenter state={state} onUpdate={onUpdate} notify={notify} /> : <>
       <div class="card pl-stack">
         <h3 class="section-title">Bebas pinjaman tunai</h3>
         {unknown > 0 && <div class="muted">{unknown} catatan lama perlu ditinjau. Atur jenisnya di daftar pinjaman.</div>}
@@ -371,6 +375,10 @@ export function DebtPage({ state, initialPanel, onUpdate, notify }) {
             <label>Tanggal Jatuh Tempo</label>
             <input class="input" type="number" min="1" max="31" value={dDue} onInput={(e) => setDDue(e.target.value)} />
           </div>
+          <label class="pl-check-row">
+            <input type="checkbox" checked={dDueConfirmed} onChange={(e) => setDDueConfirmed(e.target.checked)} />
+            Tanggal jatuh tempo sudah pasti
+          </label>
           <IconPicker value={dIcon} onChange={setDIcon} name={`${dName} ${dProv}`} category="Utang & Cicilan" />
           <button type="submit" class="btn primary full">Simpan Pinjaman</button>
         </form>

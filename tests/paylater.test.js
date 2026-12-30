@@ -4,7 +4,7 @@ import { loadAppState, normalizeState, parseBackup, saveAppState } from '../src/
 import { computeMonthSummary, computeYearSummary, getSalaryForMonth } from '../src/engine/cashflow.js';
 import { buildGroupedIcs, groupDueBillsByDate } from '../src/engine/reminders.js';
 import { computeDebtDashboard } from '../src/engine/debt.js';
-import { activePlatforms, checkoutBudget, payLaterBudget, projectCash, setPayLaterPaid, updatePayLaterBill } from '../src/engine/paylater.js';
+import { activePlatforms, checkoutBudget, payLaterBudget, projectCash, setPayLaterPaid, sliceCashByMonth, updatePayLaterBill } from '../src/engine/paylater.js';
 
 const feb = '2027-02';
 const mar = '2027-03';
@@ -121,6 +121,166 @@ describe('Proyeksi dan regresi kas', () => {
     expect(option.verified).toBe(true);
     expect(option.capacity).toBe(100);
     expect(option.cashShortfall).toEqual({ date: '2027-02-05', balance: -50 });
+  });
+
+  it('mencatat beli fleksibel 2x dalam bulan sama mengurangi envelope sekali masing-masing', () => {
+    const state = make();
+    state.recurring = [
+      { id: 'meals', name: 'Ayam', category: 'Biaya Hidup', mode: 'fixed', amount: 200000 }
+    ];
+    state.transactions = [
+      { id: 'tx1', date: `${feb}-03`, amount: 42000, budgetEntryId: 'rec:meals' },
+      { id: 'tx2', date: `${feb}-11`, amount: 45000, budgetEntryId: 'rec:meals' }
+    ];
+    const period = summary(state);
+    const meals = period.expenses.find((e) => e.id === 'rec:meals');
+    expect(period.transactions).toHaveLength(2);
+    expect(meals.loggedSpent).toBe(87000);
+    expect(meals.remainingBudget).toBe(113000);
+    expect(period.paidBillsTotal).toBe(87000);
+    expect(period.totalExpense).toBe(200000);
+  });
+
+  it('menampilkan sisa anggaran fleksibel dan Dana Darurat tanpa tanggal bayar buatan', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2027, 1, 1, 12));
+    let state = setBill(make(), feb, 0);
+    state.settings.payLaterCashFloor = 0;
+    state.recurring = [
+      { id: 'laundry', name: 'Laundry', category: 'Biaya Hidup', mode: 'fixed', amount: 60000, dueDay: 10 },
+      { id: 'meals', name: 'Ayam', category: 'Biaya Hidup', mode: 'per_day', dailyAmount: 10000, dueDay: 15 },
+      { id: 'emerg', name: 'Dana Darurat', category: 'Dana Darurat', mode: 'fixed', amount: 100000, dueDay: 1 }
+    ];
+    state.transactions = [{ id: 'tx1', date: `${feb}-01`, amount: 10000, budgetEntryId: 'rec:laundry' }];
+    const period = summary(state);
+    const projection = projectCash(state, [period], { date: `${feb}-01`, amount: 400000 });
+    expect(period.totalExpense).toBe(440000);
+    expect(projection.timeline).toEqual([]);
+    expect(projection.flexible.total).toBe(330000);
+    expect(projection.flexible.items.map(({ name, remaining }) => ({ name, remaining }))).toEqual([
+      { name: 'Laundry', remaining: 50000 },
+      { name: 'Ayam', remaining: 280000 }
+    ]);
+    expect(projection.locked.total).toBe(100000);
+    expect(projection.locked.emergencyTotal).toBe(100000);
+    expect(projection.unscheduledTotal).toBe(430000);
+    expect(projection.minimum.balance).toBe(-30000);
+    expect(projection.certainty).toBe('estimated');
+    expect(projection.complete).toBe(false);
+  });
+
+  it('menampilkan PayLater belum lunas di timeline pada tanggal jatuh tempo sebesar sisa', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2027, 1, 1, 12));
+    let state = setBill(make(), feb, 200);
+    state = setPayLaterPaid(state, feb, key, true, `${feb}-01`);
+    state = setBill(state, feb, 500);
+    state.settings.payLaterCashFloor = 0;
+    const projection = projectCash(state, [summary(state)], { date: `${feb}-01`, amount: 1000 });
+    expect(projection.timeline.map(({ date, amount, name, estimated }) => ({ date, amount, name, estimated }))).toEqual([
+      { date: `${feb}-05`, amount: -300, name: 'SPayLater', estimated: false }
+    ]);
+    expect(projection.certainty).toBe('verified');
+  });
+
+  it('menandai pos besar tanpa tanggal terkonfirmasi dan pemasukan ekstra sebagai perkiraan', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2027, 1, 1, 12));
+    let state = setBill(make(), feb, 0);
+    state.settings.payLaterCashFloor = 0;
+    state.recurring = [
+      { id: 'ukt', name: 'UKT', category: 'Rutin Wajib', mode: 'fixed', amount: 1000, dueDay: 1 }
+    ];
+    state.months[feb].extraIncomes = [{ id: 'bonus', name: 'Bonus', amount: 500 }];
+    const period = summary(state);
+    const projection = projectCash(state, [period], { date: `${feb}-01`, amount: 5000 });
+    const budget = payLaterBudget(state, period);
+    const option = checkoutBudget([budget], feb, 1, projection, 0);
+    expect(projection.hasUnconfirmedDates).toBe(true);
+    expect(projection.unconfirmedDates.map((u) => u.name)).toEqual(['UKT', 'Bonus']);
+    expect(projection.timeline[0].estimated).toBe(true);
+    expect(projection.certainty).toBe('estimated');
+    expect(projection.complete).toBe(false);
+    expect(option.verified).toBe(false);
+    expect(option.certainty).toBe('estimated');
+  });
+
+  it('mencatat PayLater telat bayar pada tanggal aktual tanpa menghitung ulang di timeline', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2027, 2, 2, 12));
+    let state = setBill(make(), feb, 500);
+    state = setBill(state, mar, 0);
+    state.settings.payLaterCashFloor = 0;
+    state = setPayLaterPaid(state, feb, key, true, '2027-03-02');
+    expect(summary(state, feb).paidBillsTotal).toBe(0);
+    expect(summary(state, mar).paidBillsTotal).toBe(500);
+    const projection = projectCash(
+      state,
+      [summary(state, feb), summary(state, mar)],
+      { date: '2027-03-02', amount: 2000 }
+    );
+    expect(projection.timeline.filter((e) => e.name === 'SPayLater')).toEqual([]);
+  });
+
+  it('memisahkan Dana Darurat dari kebutuhan dan mengekspos proyeksi tabungan pada komitmen gaji', () => {
+    let state = setBill(make(), feb, 500000);
+    Object.assign(state.settings, {
+      baseSalary: 6000000,
+      savingsStartMonth: feb,
+      discretionaryPct: 0.2,
+      discretionaryMax: 1000000,
+      payLaterProtected: 0
+    });
+    state.recurring = [
+      { id: 'need', name: 'Kos', category: 'Rutin Wajib', mode: 'fixed', amount: 2000000, dueDay: 5 },
+      { id: 'emerg', name: 'Dana Darurat', category: 'Dana Darurat', mode: 'fixed', amount: 500000, dueDay: 1 }
+    ];
+    const budget = payLaterBudget(state, summary(state));
+    expect(budget.expenses).toBe(2000000);
+    expect(budget.emergencyTotal).toBe(500000);
+    expect(budget.total).toBe(500000);
+    expect(budget.salarySpace).toBe(3000000);
+    expect(budget.projectedDiscretionary).toBe(600000);
+    expect(budget.projectedSavings).toBe(2400000);
+  });
+
+  it('menerima tanggal 1 yang terkonfirmasi dan pemasukan ekstra bertanggal sebagai jadwal pasti', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2027, 1, 1, 12));
+    let state = setBill(make(), feb, 0);
+    state.settings.payLaterCashFloor = 0;
+    state.recurring = [
+      { id: 'rent', name: 'Kos', category: 'Rutin Wajib', mode: 'fixed', amount: 500, dueDay: 1, dueConfirmed: true }
+    ];
+    state.months[feb].extraIncomes = [{ id: 'bonus', name: 'Bonus', amount: 1200, receiveDate: `${feb}-10` }];
+    const projection = projectCash(state, [summary(state)], { date: `${feb}-01`, amount: 1000 });
+    expect(projection.hasUnconfirmedDates).toBe(false);
+    expect(projection.certainty).toBe('verified');
+    expect(projection.timeline.map(({ date, amount, name, estimated }) => ({ date, amount, name, estimated }))).toEqual([
+      { date: `${feb}-01`, amount: -500, name: 'Kos', estimated: false },
+      { date: `${feb}-10`, amount: 1200, name: 'Bonus', estimated: false }
+    ]);
+  });
+
+  it('memisahkan proyeksi arus kas per bulan dengan saldo awal dan anggaran fleksibel yang akurat', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2027, 1, 1, 12));
+    let state = setBill(make(), feb, 300);
+    state = setBill(state, mar, 400);
+    Object.assign(state.settings, { baseSalary: 2000, payLaterCashFloor: 0 });
+    state.recurring = [
+      { id: 'food', name: 'Makan', category: 'Biaya Hidup', mode: 'fixed', amount: 250 }
+    ];
+    const summaries = [feb, mar, apr].map((ym) => summary(state, ym));
+    const projection = projectCash(state, summaries, { date: `${feb}-01`, amount: 1000 });
+    const febSlice = sliceCashByMonth(projection, feb, 1000, 0);
+    const marSlice = sliceCashByMonth(projection, mar, 1000, 0);
+    expect(febSlice.startBalance).toBe(1000);
+    expect(febSlice.timeline.every((e) => e.date.startsWith(feb))).toBe(true);
+    expect(febSlice.flexible.total).toBe(250);
+    expect(marSlice.startBalance).toBe(2700);
+    expect(marSlice.timeline.every((e) => e.date.startsWith(mar))).toBe(true);
+    expect(marSlice.flexible.total).toBe(250);
   });
 
   it('meneruskan carry-over lintas tahun tanpa menghitungnya sebagai gaji baru', () => {
