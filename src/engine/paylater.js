@@ -78,9 +78,15 @@ export function setPayLaterPaid(state, ym, id, value, date = todayIso()) {
 }
 
 export function payLaterPayments(state, paymentMonth) {
-  return Object.values(state.months || {}).flatMap((month) =>
+  return Object.entries(state.months || {}).flatMap(([billYm, month]) =>
     Object.entries(month.itemStates || {}).flatMap(([id, status]) =>
-      id.startsWith('paylater:') ? (status.payments || []).filter((p) => p.date.startsWith(paymentMonth)) : []));
+      id.startsWith('paylater:')
+        ? (status.payments || []).filter((p) => {
+            const paidYm = String(p.date || '').slice(0, 7);
+            const effectiveYm = paidYm && paidYm < billYm ? billYm : paidYm;
+            return effectiveYm === paymentMonth;
+          })
+        : []));
 }
 
 export function payLaterBudget(state, summary) {

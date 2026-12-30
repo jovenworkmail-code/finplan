@@ -61,6 +61,14 @@ describe('PayLater bulanan', () => {
     expect(state.months[feb].payLaterReserve).toBe(250);
   });
 
+  it('menghitung pembayaran PayLater yang dibayar lebih awal tetap ke kas bulan tagihan', () => {
+    let state = setBill(make(), feb, 450);
+    state = setPayLaterPaid(state, feb, key, true, '2027-01-30');
+    expect(summary(state, '2027-01').paidBillsTotal).toBe(0);
+    expect(summary(state, feb).paidBillsTotal).toBe(450);
+    expect(summary(state, feb).unpaidBillsTotal).toBe(0);
+  });
+
   it('mengganti pos lama hanya saat ada total terkonfirmasi', () => {
     const state = make();
     state.payLaterPlatforms[0].legacyLinks = [{ source: 'rec', id: 'old', from: feb }];
