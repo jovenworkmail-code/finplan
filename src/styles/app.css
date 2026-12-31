@@ -81,6 +81,10 @@ input[type='checkbox'] {
   accent-color: var(--primary);
 }
 
+html {
+  overflow-x: clip;
+}
+
 html,
 body {
   margin: 0;
@@ -91,7 +95,6 @@ body {
   font-size: 14px;
   line-height: 1.5;
   overscroll-behavior-y: none;
-  overflow-x: hidden;
   -webkit-text-size-adjust: 100%;
 }
 
@@ -113,7 +116,7 @@ body {
   z-index: 30;
   background: var(--bg);
   border-bottom: 1px solid var(--border);
-  padding: calc(10px + var(--safe-top)) 18px 10px;
+  padding: calc(16px + var(--safe-top)) 18px 10px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1775,7 +1778,7 @@ body {
   }
 
   .topbar {
-    padding: calc(8px + var(--safe-top)) 15px 8px;
+    padding: calc(22px + var(--safe-top)) 15px 10px;
   }
 
   .main-content {

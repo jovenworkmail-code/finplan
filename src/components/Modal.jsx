@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'preact/hooks';
 
+let openModalCount = 0;
+
 export function Modal({ open, title, onClose, children }) {
   const sheet = useRef(null);
   const close = useRef(onClose);
@@ -7,7 +9,7 @@ export function Modal({ open, title, onClose, children }) {
   useEffect(() => {
     if (!open) return;
     const previous = document.activeElement;
-    const oldOverflow = document.body.style.overflow;
+    openModalCount += 1;
     document.body.style.overflow = 'hidden';
     sheet.current?.focus();
     const handleKey = (e) => {
@@ -32,7 +34,10 @@ export function Modal({ open, title, onClose, children }) {
     document.addEventListener('keydown', handleKey);
     return () => {
       document.removeEventListener('keydown', handleKey);
-      document.body.style.overflow = oldOverflow;
+      openModalCount = Math.max(0, openModalCount - 1);
+      if (openModalCount === 0) {
+        document.body.style.overflow = '';
+      }
       if (previous?.isConnected) previous.focus();
     };
   }, [open]);
