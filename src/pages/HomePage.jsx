@@ -70,6 +70,7 @@ export function HomePage({ state, onUpdate, onNavigate, notify }) {
   const [txCustomCat, setTxCustomCat] = useState('');
   const [txDate, setTxDate] = useState(todayIso().startsWith(ym) ? todayIso() : `${ym}-01`);
   const [txBudgetEntry, setTxBudgetEntry] = useState('');
+  const [txStatus, setTxStatus] = useState('paid');
   const [txNote, setTxNote] = useState('');
 
   const [presetModal, setPresetModal] = useState(false);
@@ -86,11 +87,12 @@ export function HomePage({ state, onUpdate, onNavigate, notify }) {
     'Rutin Wajib'
   ]));
 
-  const addQuickTx = ({ name, amount, category = 'Di Luar Rencana', note = '', date = '', budgetEntryId = '' }) => {
+  const addQuickTx = ({ name, amount, category = 'Di Luar Rencana', note = '', date = '', budgetEntryId = '', status = 'paid' }) => {
     const cleanAmt = Math.max(0, Number(amount) || 0);
     if (!name.trim() || cleanAmt <= 0) return;
     const finalCat = category.trim() || 'Di Luar Rencana';
     const finalDate = date && date.startsWith(ym) ? date : (todayIso().startsWith(ym) ? todayIso() : `${ym}-01`);
+    const finalStatus = status === 'planned' || status === 'cancelled' ? status : 'paid';
     const txId = `tx-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     onUpdate((prev) => {
       const prevCats = prev.categories || [];
@@ -106,6 +108,7 @@ export function HomePage({ state, onUpdate, onNavigate, notify }) {
             amount: cleanAmt,
             category: finalCat,
             budgetEntryId: budgetEntryId || '',
+            status: finalStatus,
             note: note.trim()
           },
           ...(prev.transactions || [])
@@ -116,6 +119,23 @@ export function HomePage({ state, onUpdate, onNavigate, notify }) {
       onUpdate((prev) => ({
         ...prev,
         transactions: (prev.transactions || []).filter((t) => t.id !== txId)
+      }));
+    });
+  };
+
+  const cycleTxStatus = (tx) => {
+    const prevStatus = tx.status === 'planned' || tx.status === 'cancelled' ? tx.status : 'paid';
+    const order = ['paid', 'planned', 'cancelled'];
+    const nextStatus = order[(order.indexOf(prevStatus) + 1) % order.length];
+    const labels = { paid: 'Sudah Dibayar', planned: 'Belum Dibayar', cancelled: 'Dibatalkan (Exclude)' };
+    onUpdate((prev) => ({
+      ...prev,
+      transactions: (prev.transactions || []).map((t) => (t.id === tx.id ? { ...t, status: nextStatus } : t))
+    }));
+    notify(`Status "${tx.name}": ${labels[nextStatus]}`, () => {
+      onUpdate((prev) => ({
+        ...prev,
+        transactions: (prev.transactions || []).map((t) => (t.id === tx.id ? { ...t, status: prevStatus } : t))
       }));
     });
   };
@@ -341,22 +361,33 @@ export function HomePage({ state, onUpdate, onNavigate, notify }) {
         )}
         {summary.transactions.length > 0 && (
           <div style="margin-top:10px;border-top:1px solid var(--border);padding-top:8px">
-            <div class="muted" style="margin-bottom:6px;font-weight:700">Catatan Terakhir (tap sampah untuk batal)</div>
+            <div class="muted" style="margin-bottom:6px;font-weight:700">Catatan Terakhir (tap status untuk ubah/batal)</div>
             <div class="list">
-              {summary.transactions.slice(0, 3).map((tx) => (
-                <div key={tx.id} class="list-item" style="padding:8px 10px">
-                  <div class="item-body">
-                    <div class="item-title">{tx.name}</div>
-                    <div class="item-sub">{tx.category}{tx.budgetEntryId ? ' · potong pos' : ''}</div>
+              {summary.transactions.slice(0, 3).map((tx) => {
+                const st = tx.status === 'planned' || tx.status === 'cancelled' ? tx.status : 'paid';
+                const stLabel = st === 'planned' ? 'Belum Bayar' : st === 'cancelled' ? 'Batal' : 'Dibayar';
+                return (
+                  <div key={tx.id} class={`list-item ${st === 'cancelled' ? 'tx-cancelled' : ''}`} style="padding:8px 10px">
+                    <div class="item-body">
+                      <div class="item-title">{tx.name}</div>
+                      <div class="item-sub">{tx.category}{tx.budgetEntryId ? ' · potong pos' : ''}</div>
+                    </div>
+                    <div class="row" style="gap:6px">
+                      <button
+                        type="button"
+                        class={`tx-status-pill ${st}`}
+                        onClick={() => cycleTxStatus(tx)}
+                      >
+                        {stLabel}
+                      </button>
+                      <span class="item-amt">{formatIDR(tx.amount, hidden)}</span>
+                      <button type="button" class="icon-btn" style="width:24px;height:24px" onClick={() => removeTx(tx.id)} aria-label="Hapus catatan">
+                        <Icon name="trash" size={12} />
+                      </button>
+                    </div>
                   </div>
-                  <div class="row">
-                    <span class="item-amt">{formatIDR(tx.amount, hidden)}</span>
-                    <button type="button" class="icon-btn" style="width:26px;height:26px" onClick={() => removeTx(tx.id)} aria-label="Hapus catatan">
-                      <Icon name="trash" size={13} />
-                    </button>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         )}
@@ -422,12 +453,14 @@ export function HomePage({ state, onUpdate, onNavigate, notify }) {
               category: chosenCat,
               date: txDate,
               budgetEntryId: txBudgetEntry,
+              status: txStatus,
               note: txNote
             });
             setTxName('');
             setTxAmt('');
             setTxCustomCat('');
             setTxBudgetEntry('');
+            setTxStatus('paid');
             setTxNote('');
             setQuickOpen(false);
           }}
@@ -489,6 +522,27 @@ export function HomePage({ state, onUpdate, onNavigate, notify }) {
                 <option key={exp.id} value={exp.id}>Potong pos: {exp.name}</option>
               ))}
             </select>
+          </div>
+          <div class="field">
+            <label>Status Catatan</label>
+            <div class="tx-status-group" role="radiogroup" aria-label="Status catatan">
+              {[
+                { id: 'paid', label: 'Sudah Dibayar' },
+                { id: 'planned', label: 'Belum Dibayar' },
+                { id: 'cancelled', label: 'Dibatalkan' }
+              ].map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={txStatus === opt.id}
+                  class={`tx-status-opt ${opt.id} ${txStatus === opt.id ? 'active' : ''}`}
+                  onClick={() => setTxStatus(opt.id)}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
           </div>
           <div class="field">
             <label>Catatan (opsional)</label>

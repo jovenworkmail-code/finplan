@@ -2530,3 +2530,74 @@ body {
   0%, 100% { opacity: 1; transform: scale(1); }
   50% { opacity: 0.45; transform: scale(0.8); }
 }
+
+.tx-status-group {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.tx-status-opt {
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 9px 6px;
+  border-radius: 10px;
+  cursor: pointer;
+  text-align: center;
+}
+
+.tx-status-opt.paid.active {
+  background: var(--green-bg);
+  color: var(--green);
+  border-color: rgba(52, 211, 153, 0.35);
+}
+
+.tx-status-opt.planned.active {
+  background: var(--amber-bg);
+  color: var(--amber);
+  border-color: rgba(245, 158, 11, 0.35);
+}
+
+.tx-status-opt.cancelled.active {
+  background: var(--surface-3);
+  color: var(--text);
+  border-color: var(--border-strong);
+}
+
+.tx-status-pill {
+  border: none;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 3px 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.tx-status-pill.paid {
+  background: var(--green-bg);
+  color: var(--green);
+}
+
+.tx-status-pill.planned {
+  background: var(--amber-bg);
+  color: var(--amber);
+}
+
+.tx-status-pill.cancelled {
+  background: var(--surface-3);
+  color: var(--text-muted);
+}
+
+.list-item.tx-cancelled {
+  opacity: 0.52;
+}
+
+.list-item.tx-cancelled .item-title,
+.list-item.tx-cancelled .item-amt {
+  text-decoration: line-through;
+}

@@ -114,7 +114,13 @@ export function parseBackup(text) {
   if (raw.categories != null && (!Array.isArray(raw.categories) || raw.categories.some((c) => typeof c !== 'string'))) fail();
   if (raw.settings.salaryLines != null && !recordList(raw.settings.salaryLines, (r) =>
     (!r.startMonth || validMonth(r.startMonth)) && (!r.endMonth || validMonth(r.endMonth)) && validAmount(r.amount))) fail();
-  if (!recordList(raw.transactions, (r) => typeof r.id === 'string' && typeof r.date === 'string' && validMonth(r.date.slice(0, 7)) && validAmount(r.amount))) fail();
+  if (!recordList(raw.transactions, (r) =>
+    typeof r.id === 'string' &&
+    typeof r.date === 'string' &&
+    validMonth(r.date.slice(0, 7)) &&
+    validAmount(r.amount) &&
+    (r.status == null || ['paid', 'planned', 'cancelled'].includes(r.status))
+  )) fail();
   if (raw.goals?.some((g) => g.scenarios != null && !recordList(g.scenarios, (r) => typeof r.rate === 'number'))) fail();
   if (raw.tripBudget != null && (!plain(raw.tripBudget) || (raw.tripBudget.items != null && !recordList(raw.tripBudget.items)))) fail();
   const anchor = raw.settings.payLaterCashAnchor;

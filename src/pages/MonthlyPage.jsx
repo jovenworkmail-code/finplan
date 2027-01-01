@@ -56,6 +56,7 @@ export function MonthlyPage({ state, onUpdate, notify }) {
   const [txModal, setTxModal] = useState(false);
   const [editingTxId, setEditingTxId] = useState(null);
   const [txFilterCat, setTxFilterCat] = useState('Semua');
+  const [txFilterStatus, setTxFilterStatus] = useState('Semua');
   const [txSearch, setTxSearch] = useState('');
   const [txName, setTxName] = useState('');
   const [txAmt, setTxAmt] = useState('');
@@ -63,6 +64,7 @@ export function MonthlyPage({ state, onUpdate, notify }) {
   const [txNewCat, setTxNewCat] = useState('');
   const [txDate, setTxDate] = useState(todayIso().startsWith(ym) ? todayIso() : `${ym}-01`);
   const [txBudgetEntry, setTxBudgetEntry] = useState('');
+  const [txStatus, setTxStatus] = useState('paid');
   const [txNote, setTxNote] = useState('');
 
   const [editActual, setEditActual] = useState(null);
@@ -457,6 +459,23 @@ export function MonthlyPage({ state, onUpdate, notify }) {
     }));
   };
 
+  const cycleTxStatus = (tx) => {
+    const prevStatus = tx.status === 'planned' || tx.status === 'cancelled' ? tx.status : 'paid';
+    const order = ['paid', 'planned', 'cancelled'];
+    const nextStatus = order[(order.indexOf(prevStatus) + 1) % order.length];
+    const labels = { paid: 'Sudah Dibayar', planned: 'Belum Dibayar', cancelled: 'Dibatalkan (Exclude)' };
+    onUpdate((prev) => ({
+      ...prev,
+      transactions: (prev.transactions || []).map((t) => (t.id === tx.id ? { ...t, status: nextStatus } : t))
+    }));
+    notify(`Status "${tx.name}": ${labels[nextStatus]}`, () => {
+      onUpdate((prev) => ({
+        ...prev,
+        transactions: (prev.transactions || []).map((t) => (t.id === tx.id ? { ...t, status: prevStatus } : t))
+      }));
+    });
+  };
+
   const openNewTx = () => {
     setEditingTxId(null);
     setTxName('');
@@ -465,6 +484,7 @@ export function MonthlyPage({ state, onUpdate, notify }) {
     setTxNewCat('');
     setTxDate(todayIso().startsWith(ym) ? todayIso() : `${ym}-01`);
     setTxBudgetEntry('');
+    setTxStatus('paid');
     setTxNote('');
     setTxModal(true);
   };
@@ -477,6 +497,7 @@ export function MonthlyPage({ state, onUpdate, notify }) {
     setTxNewCat('');
     setTxDate(tx.date || `${ym}-01`);
     setTxBudgetEntry(tx.budgetEntryId || '');
+    setTxStatus(tx.status === 'planned' || tx.status === 'cancelled' ? tx.status : 'paid');
     setTxNote(tx.note || '');
     setTxModal(true);
   };
@@ -487,6 +508,7 @@ export function MonthlyPage({ state, onUpdate, notify }) {
     if (!txName.trim() || amt <= 0) return;
     const finalCat = (txCat === '__new__' ? txNewCat.trim() : txCat) || 'Di Luar Rencana';
     const finalDate = txDate && txDate.startsWith(ym) ? txDate : `${ym}-01`;
+    const finalStatus = txStatus === 'planned' || txStatus === 'cancelled' ? txStatus : 'paid';
     if (editingTxId) {
       onUpdate((prev) => {
         const prevCats = prev.categories || [];
@@ -503,6 +525,7 @@ export function MonthlyPage({ state, onUpdate, notify }) {
                   amount: amt,
                   category: finalCat,
                   budgetEntryId: txBudgetEntry || '',
+                  status: finalStatus,
                   note: txNote.trim()
                 }
               : t
@@ -525,6 +548,7 @@ export function MonthlyPage({ state, onUpdate, notify }) {
               amount: amt,
               category: finalCat,
               budgetEntryId: txBudgetEntry || '',
+              status: finalStatus,
               note: txNote.trim()
             },
             ...(prev.transactions || [])
@@ -538,6 +562,7 @@ export function MonthlyPage({ state, onUpdate, notify }) {
     setTxAmt('');
     setTxNewCat('');
     setTxBudgetEntry('');
+    setTxStatus('paid');
     setTxNote('');
     setTxModal(false);
   };
@@ -574,6 +599,10 @@ export function MonthlyPage({ state, onUpdate, notify }) {
 
   const txCategories = Array.from(new Set(['Semua', ...summary.transactions.map((t) => t.category || 'Di Luar Rencana')]));
   const filteredTransactions = summary.transactions.filter((tx) => {
+    const st = tx.status === 'planned' || tx.status === 'cancelled' ? tx.status : 'paid';
+    if (txFilterStatus === 'Dibayar' && st !== 'paid') return false;
+    if (txFilterStatus === 'Belum Bayar' && st !== 'planned') return false;
+    if (txFilterStatus === 'Dibatalkan' && st !== 'cancelled') return false;
     if (txFilterCat !== 'Semua' && (tx.category || 'Di Luar Rencana') !== txFilterCat) return false;
     if (txSearch.trim()) {
       const q = txSearch.trim().toLowerCase();
@@ -899,7 +928,7 @@ export function MonthlyPage({ state, onUpdate, notify }) {
               <div>
                 <h3 class="section-title">Catatan Harian ({summary.transactions.length})</h3>
                 <div class="muted">
-                  Di luar rencana: {formatIDR(summary.unplannedTotal, hidden)} · tap catatan untuk edit
+                  Di luar rencana: {formatIDR(summary.unplannedTotal, hidden)} · tap status untuk ganti, tap nama untuk edit
                 </div>
               </div>
               <button type="button" class="link-btn" onClick={openNewTx}>
@@ -922,6 +951,20 @@ export function MonthlyPage({ state, onUpdate, notify }) {
                     </div>
                   );
                 })}
+              </div>
+            )}
+            {summary.transactions.length > 0 && (
+              <div class="row pill-scroll" style="gap:4px;padding-bottom:4px;margin-bottom:6px">
+                {['Semua', 'Dibayar', 'Belum Bayar', 'Dibatalkan'].map((st) => (
+                  <button
+                    key={st}
+                    type="button"
+                    class={`filter-tab ${txFilterStatus === st ? 'active' : ''}`}
+                    onClick={() => setTxFilterStatus(st)}
+                  >
+                    {st}
+                  </button>
+                ))}
               </div>
             )}
             {summary.transactions.length > 0 && txCategories.length > 2 && (
@@ -954,24 +997,36 @@ export function MonthlyPage({ state, onUpdate, notify }) {
               <div class="muted">Tidak ada catatan yang cocok dengan filter ini.</div>
             ) : (
               <div class="list">
-                {filteredTransactions.map((tx) => (
-                  <div key={tx.id} class="list-item">
-                    <div class="item-body" style="cursor:pointer" onClick={() => openEditTx(tx)}>
-                      <div class="item-title">{tx.name}</div>
-                      <div class="item-sub">
-                        {tx.date} · {tx.category || 'Di Luar Rencana'}
-                        {tx.budgetEntryId ? ' (potong pos)' : ''}
-                        {tx.note ? ` · ${tx.note}` : ''}
+                {filteredTransactions.map((tx) => {
+                  const st = tx.status === 'planned' || tx.status === 'cancelled' ? tx.status : 'paid';
+                  const stLabel = st === 'planned' ? 'Belum Bayar' : st === 'cancelled' ? 'Batal' : 'Dibayar';
+                  return (
+                    <div key={tx.id} class={`list-item ${st === 'cancelled' ? 'tx-cancelled' : ''}`}>
+                      <div class="item-body" style="cursor:pointer" onClick={() => openEditTx(tx)}>
+                        <div class="item-title">{tx.name}</div>
+                        <div class="item-sub">
+                          {tx.date} · {tx.category || 'Di Luar Rencana'}
+                          {tx.budgetEntryId ? ' (potong pos)' : ''}
+                          {tx.note ? ` · ${tx.note}` : ''}
+                        </div>
+                      </div>
+                      <div class="row" style="gap:6px">
+                        <button
+                          type="button"
+                          class={`tx-status-pill ${st}`}
+                          onClick={() => cycleTxStatus(tx)}
+                          title="Tap untuk ubah status"
+                        >
+                          {stLabel}
+                        </button>
+                        <span class="item-amt">{formatIDR(tx.amount, hidden)}</span>
+                        <button type="button" class="icon-btn" style="width:26px;height:26px" onClick={() => deleteTransaction(tx.id)} aria-label="Hapus permanen">
+                          <Icon name="trash" size={13} />
+                        </button>
                       </div>
                     </div>
-                    <div class="row">
-                      <span class="item-amt">{formatIDR(tx.amount, hidden)}</span>
-                      <button type="button" class="icon-btn" style="width:28px;height:28px" onClick={() => deleteTransaction(tx.id)}>
-                        <Icon name="trash" size={14} />
-                      </button>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
@@ -1169,6 +1224,27 @@ export function MonthlyPage({ state, onUpdate, notify }) {
                 <option key={exp.id} value={exp.id}>Potong pos: {exp.name}</option>
               ))}
             </select>
+          </div>
+          <div class="field">
+            <label>Status Catatan</label>
+            <div class="tx-status-group" role="radiogroup" aria-label="Status catatan">
+              {[
+                { id: 'paid', label: 'Sudah Dibayar' },
+                { id: 'planned', label: 'Belum Dibayar' },
+                { id: 'cancelled', label: 'Dibatalkan' }
+              ].map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={txStatus === opt.id}
+                  class={`tx-status-opt ${opt.id} ${txStatus === opt.id ? 'active' : ''}`}
+                  onClick={() => setTxStatus(opt.id)}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
           </div>
           <div class="field">
             <label>Catatan (opsional)</label>

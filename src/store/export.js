@@ -247,7 +247,8 @@ export function buildTextReport(state, scope = 'month') {
   if (m.transactions.length > 0) {
     lines.push('', 'CATATAN HARIAN & DI LUAR RENCANA');
     for (const tx of m.transactions) {
-      lines.push(`- ${tx.date} | ${tx.name} (${tx.category || 'Di Luar Rencana'}): ${formatIDR(tx.amount)}`);
+      const stLabel = tx.status === 'planned' ? 'Belum Bayar' : tx.status === 'cancelled' ? 'Dibatalkan' : 'Dibayar';
+      lines.push(`- ${tx.date} | [${stLabel}] ${tx.name} (${tx.category || 'Di Luar Rencana'}): ${formatIDR(tx.amount)}`);
     }
   }
 
@@ -349,16 +350,20 @@ export function buildHtmlReport(state, scope = 'month') {
       ${m.transactions.length > 0 ? `
         <h2>Catatan Harian & Di Luar Rencana</h2>
         <table>
-          <thead><tr><th>Tanggal</th><th>Keterangan</th><th>Kategori</th><th class="num">Nominal</th></tr></thead>
+          <thead><tr><th>Tanggal</th><th>Keterangan</th><th>Kategori</th><th>Status</th><th class="num">Nominal</th></tr></thead>
           <tbody>
-            ${m.transactions.map((tx) => `
+            ${m.transactions.map((tx) => {
+              const stLabel = tx.status === 'planned' ? 'Belum Bayar' : tx.status === 'cancelled' ? 'Dibatalkan' : 'Dibayar';
+              return `
               <tr>
                 <td>${xmlEscape(tx.date)}</td>
                 <td>${xmlEscape(tx.name)}</td>
                 <td>${xmlEscape(tx.category || 'Di Luar Rencana')}</td>
+                <td>${xmlEscape(stLabel)}</td>
                 <td class="num">${xmlEscape(formatIDR(tx.amount))}</td>
               </tr>
-            `).join('')}
+            `;
+            }).join('')}
           </tbody>
         </table>
       ` : ''}

@@ -251,16 +251,27 @@ function summarizeMonth(state, ym, carryoverIn, incomingAdvanceDebt, actualCarry
   let paidCount = 0;
 
   const spentByEntry = Object.create(null);
+  const paidSpentByEntry = Object.create(null);
   const entryIds = new Set(expenses.filter((e) => e.source !== 'paylater').map((e) => e.id));
   let unplannedTotal = 0;
+  let unplannedPaidTotal = 0;
   const unplannedCategoryMap = Object.create(null);
+  const getTxStatus = (tx) => (tx.status === 'planned' || tx.status === 'cancelled' ? tx.status : 'paid');
 
   for (const tx of transactions) {
+    const st = getTxStatus(tx);
+    if (st === 'cancelled') continue;
     const amt = Number(tx.amount) || 0;
     if (entryIds.has(tx.budgetEntryId)) {
       spentByEntry[tx.budgetEntryId] = (spentByEntry[tx.budgetEntryId] || 0) + amt;
+      if (st === 'paid') {
+        paidSpentByEntry[tx.budgetEntryId] = (paidSpentByEntry[tx.budgetEntryId] || 0) + amt;
+      }
     } else {
       unplannedTotal += amt;
+      if (st === 'paid') {
+        unplannedPaidTotal += amt;
+      }
       const cat = tx.category || 'Di Luar Rencana';
       unplannedCategoryMap[cat] = (unplannedCategoryMap[cat] || 0) + amt;
     }
@@ -270,11 +281,12 @@ function summarizeMonth(state, ym, carryoverIn, incomingAdvanceDebt, actualCarry
   const enrichedExpenses = expenses.map((exp) => {
     const paymentBill = exp.source === 'paylater';
     const loggedSpent = spentByEntry[exp.id] || 0;
+    const paidLoggedSpent = paidSpentByEntry[exp.id] || 0;
     const overflow = Math.max(0, loggedSpent - exp.amount);
-    const autoPaid = exp.amount > 0 && loggedSpent >= exp.amount;
+    const autoPaid = exp.amount > 0 && paidLoggedSpent >= exp.amount;
     const effectivePaid = exp.paid || autoPaid;
     const remainingBudget = effectivePaid ? 0 : Math.max(0, exp.amount - (paymentBill ? exp.paidAmount : loggedSpent));
-    const cashSpentForItem = effectivePaid ? Math.max(exp.amount, loggedSpent) : loggedSpent;
+    const cashSpentForItem = effectivePaid ? Math.max(exp.amount, paidLoggedSpent) : paidLoggedSpent;
     budgetOverflowTotal += overflow;
 
     if (exp.category === 'Utang & Cicilan') debtTotal += exp.amount;
@@ -295,6 +307,7 @@ function summarizeMonth(state, ym, carryoverIn, incomingAdvanceDebt, actualCarry
       manualPaid: exp.paid,
       autoPaid,
       loggedSpent,
+      paidLoggedSpent,
       remainingBudget,
       overflow
     };
@@ -302,9 +315,12 @@ function summarizeMonth(state, ym, carryoverIn, incomingAdvanceDebt, actualCarry
 
   paidBillsTotal += payLaterPayments(state, ym).reduce((sum, payment) => sum + payment.amount, 0);
   const plannedExpense = debtTotal + rutinTotal + hidupTotal + emergencyTotal + otherPlannedTotal;
-  const dailyTransactionsTotal = transactions.reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0);
+  const dailyTransactionsTotal = transactions.reduce(
+    (sum, tx) => (getTxStatus(tx) === 'cancelled' ? sum : sum + (Number(tx.amount) || 0)),
+    0
+  );
   const totalExpense = plannedExpense + unplannedTotal + budgetOverflowTotal;
-  const currentCashBalance = totalReceivedIncome - paidBillsTotal - unplannedTotal;
+  const currentCashBalance = totalReceivedIncome - paidBillsTotal - unplannedPaidTotal;
   const projectedRemainder = totalIncome - totalExpense;
 
   const unplannedByCategory = Object.entries(unplannedCategoryMap)

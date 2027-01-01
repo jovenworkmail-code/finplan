@@ -313,6 +313,29 @@ describe('Proyeksi dan regresi kas', () => {
     const months = { [feb]: { itemStates: { 'debt:d': { paid: true } } }, [mar]: { itemStates: { 'debt:d': { paid: true } } } };
     expect(computeDebtDashboard([debt], mar, months).totalRemainingAll).toBe(100);
   });
+
+  it('membedakan status catatan harian paid, planned, dan cancelled tanpa menghapus histori', () => {
+    const state = make();
+    Object.assign(state.settings, { baseSalary: 1000, salaryStartMonth: feb });
+    state.months[feb] = { incomeStates: { [`salary:${feb}`]: { received: true } } };
+    state.recurring = [{ id: 'food', name: 'Makan', category: 'Biaya Hidup', mode: 'fixed', amount: 300 }];
+    state.transactions = [
+      { id: 't1', date: `${feb}-01`, name: 'Makan siang', amount: 100, budgetEntryId: 'rec:food', status: 'paid' },
+      { id: 't2', date: `${feb}-02`, name: 'Rencana makan', amount: 200, budgetEntryId: 'rec:food', status: 'planned' },
+      { id: 't3', date: `${feb}-03`, name: 'Rencana kado', amount: 150, budgetEntryId: '', status: 'planned' },
+      { id: 't4', date: `${feb}-04`, name: 'Batal pinjam', amount: 500, budgetEntryId: '', status: 'cancelled' }
+    ];
+    const s = summary(state, feb);
+    const food = s.expenses.find((e) => e.id === 'rec:food');
+    expect(s.transactions).toHaveLength(4);
+    expect(food.loggedSpent).toBe(300);
+    expect(food.paidLoggedSpent).toBe(100);
+    expect(food.autoPaid).toBe(false);
+    expect(s.unplannedTotal).toBe(150);
+    expect(s.currentCashBalance).toBe(900);
+    expect(s.projectedRemainder).toBe(550);
+    expect(() => parseBackup(JSON.stringify({ ...state, transactions: [{ id: 'bad', date: `${feb}-01`, amount: 10, status: 'unknown' }] }))).toThrow();
+  });
 });
 
 describe('Backup dan penyimpanan', () => {
