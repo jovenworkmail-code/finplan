@@ -4,6 +4,7 @@ import { loadAppState, normalizeState, parseBackup, saveAppState } from '../src/
 import { computeMonthSummary, computeYearSummary, getSalaryForMonth } from '../src/engine/cashflow.js';
 import { buildGroupedIcs, groupDueBillsByDate } from '../src/engine/reminders.js';
 import { computeDebtDashboard } from '../src/engine/debt.js';
+import { computePockets } from '../src/engine/pockets.js';
 import { activePlatforms, checkoutBudget, payLaterBudget, projectCash, setPayLaterPaid, sliceCashByMonth, updatePayLaterBill } from '../src/engine/paylater.js';
 
 const feb = '2027-02';
@@ -335,6 +336,23 @@ describe('Proyeksi dan regresi kas', () => {
     expect(s.currentCashBalance).toBe(900);
     expect(s.projectedRemainder).toBe(550);
     expect(() => parseBackup(JSON.stringify({ ...state, transactions: [{ id: 'bad', date: `${feb}-01`, amount: 10, status: 'unknown' }] }))).toThrow();
+  });
+
+  it('menghitung kantong penyisihan khusus bulan tertentu dan memotong porsi tabungan dengan seimbang', () => {
+    const state = make();
+    Object.assign(state.settings, { baseSalary: 5000, salaryStartMonth: feb, savingsStartMonth: feb, discretionaryPct: 0.2, discretionaryMax: 1000 });
+    state.pockets = [
+      ...state.pockets,
+      { id: 'pkt-res', name: 'Penyisihan Mar', type: 'Kantong Penyisihan', role: 'custom', fixedAmount: 600, targetMonth: feb, deductFromSavings: true }
+    ];
+    const pFeb = computePockets(state, feb);
+    const pMar = computePockets(state, mar);
+    const resFeb = pFeb.pockets.find((p) => p.id === 'pkt-res');
+    const savFeb = pFeb.pockets.find((p) => p.role === 'savings');
+    expect(resFeb.amount).toBe(600);
+    expect(savFeb.amount).toBe(3400);
+    expect(pFeb.totalAllocated).toBe(5000);
+    expect(pMar.pockets.find((p) => p.id === 'pkt-res')).toBeUndefined();
   });
 });
 

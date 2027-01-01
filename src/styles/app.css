@@ -2601,3 +2601,17 @@ body {
 .list-item.tx-cancelled .item-amt {
   text-decoration: line-through;
 }
+
+.color-swatch {
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  border: 2px solid transparent;
+  cursor: pointer;
+  padding: 0;
+}
+
+.color-swatch.active {
+  border-color: var(--text);
+  transform: scale(1.12);
+}

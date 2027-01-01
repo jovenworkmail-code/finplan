@@ -22,8 +22,12 @@ export function computePockets(state, ym) {
     })
     .reduce((sum, e) => sum + e.amount, 0);
 
+  const visibleConfig = pocketConfig.filter((p) => p.role !== 'custom' || !p.targetMonth || p.targetMonth === ym);
+  const customFromSavings = visibleConfig
+    .filter((p) => p.role === 'custom' && p.deductFromSavings)
+    .reduce((sum, p) => sum + Math.max(0, Number(p.fixedAmount) || 0), 0);
   const sinkingAmount = periodicBilledThisMonth > 0 ? 0 : Math.min(sinkingMonthly, summary.savingsAllocation);
-  const netSavingsPocket = Math.max(0, summary.savingsAllocation - sinkingAmount);
+  const netSavingsPocket = Math.max(0, summary.savingsAllocation - sinkingAmount - customFromSavings);
 
   const amountByRole = {
     bills: summary.debtTotal + summary.rutinTotal,
@@ -34,7 +38,7 @@ export function computePockets(state, ym) {
     savings: netSavingsPocket
   };
 
-  const pockets = pocketConfig.map((p) => {
+  const pockets = visibleConfig.map((p) => {
     const amount = p.role === 'custom'
       ? Number(p.fixedAmount) || 0
       : (amountByRole[p.role] ?? 0);

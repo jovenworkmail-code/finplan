@@ -13,13 +13,22 @@ export function PocketsPage({ state, onUpdate, notify }) {
   const data = computePockets(state, ym);
   const bills = payLaterBudget(state, computeMonthSummary(state, ym));
 
+  const POCKET_COLORS = ['#14b8a6', '#f59e0b', '#38bdf8', '#a78bfa', '#f472b6'];
+
   const [editModal, setEditModal] = useState(null);
   const [editName, setEditName] = useState('');
   const [editType, setEditType] = useState('');
   const [editNote, setEditNote] = useState('');
+  const [editAmt, setEditAmt] = useState('');
+  const [editScope, setEditScope] = useState('all');
+  const [editDeduct, setEditDeduct] = useState(true);
+  const [editColor, setEditColor] = useState('#14b8a6');
   const [addModal, setAddModal] = useState(false);
   const [newName, setNewName] = useState('');
   const [newAmt, setNewAmt] = useState('');
+  const [newScope, setNewScope] = useState('month_only');
+  const [newDeduct, setNewDeduct] = useState(true);
+  const [newColor, setNewColor] = useState('#f59e0b');
   const [advanceModal, setAdvanceModal] = useState(false);
   const [advanceInput, setAdvanceInput] = useState('');
   const [reconOpen, setReconOpen] = useState(false);
@@ -113,11 +122,22 @@ export function PocketsPage({ state, onUpdate, notify }) {
     if (!editModal || !editName.trim()) return;
     onUpdate((prev) => ({
       ...prev,
-      pockets: prev.pockets.map((p) =>
-        p.id === editModal.id
-          ? { ...p, name: editName.trim(), type: editType.trim() || p.type, note: editNote.trim() }
-          : p
-      )
+      pockets: prev.pockets.map((p) => {
+        if (p.id !== editModal.id) return p;
+        const base = {
+          ...p,
+          name: editName.trim(),
+          type: editType.trim() || p.type,
+          note: editNote.trim(),
+          color: editColor || p.color
+        };
+        if (p.role === 'custom') {
+          base.fixedAmount = Math.max(0, Number(editAmt) || 0);
+          base.targetMonth = editScope === 'month_only' ? ym : '';
+          base.deductFromSavings = Boolean(editDeduct);
+        }
+        return base;
+      })
     }));
     setEditModal(null);
     notify('Kantong diperbarui');
@@ -127,6 +147,7 @@ export function PocketsPage({ state, onUpdate, notify }) {
     e.preventDefault();
     const amt = Number(newAmt) || 0;
     if (!newName.trim() || amt <= 0) return;
+    const isMonthOnly = newScope === 'month_only';
     onUpdate((prev) => ({
       ...prev,
       pockets: [
@@ -134,16 +155,20 @@ export function PocketsPage({ state, onUpdate, notify }) {
         {
           id: `pkt-${Date.now()}`,
           name: newName.trim(),
-          type: 'Kantong Nabung',
+          type: 'Kantong Penyisihan',
           role: 'custom',
           fixedAmount: amt,
-          color: '#14b8a6',
-          note: 'Kantong tambahan'
+          targetMonth: isMonthOnly ? ym : '',
+          deductFromSavings: Boolean(newDeduct),
+          color: newColor || '#f59e0b',
+          note: isMonthOnly ? `Khusus ${monthLabel(ym)}` : 'Penyisihan rutin bulanan'
         }
       ]
     }));
     setNewName('');
     setNewAmt('');
+    setNewScope('month_only');
+    setNewDeduct(true);
     setAddModal(false);
     notify('Kantong baru ditambahkan');
   };
@@ -254,6 +279,10 @@ export function PocketsPage({ state, onUpdate, notify }) {
                   setEditName(p.name);
                   setEditType(p.type || '');
                   setEditNote(p.note || '');
+                  setEditAmt(String(p.fixedAmount || p.amount || 0));
+                  setEditScope(p.targetMonth ? 'month_only' : 'all');
+                  setEditDeduct(Boolean(p.deductFromSavings));
+                  setEditColor(p.color || '#14b8a6');
                 }}
               >
                 <div class="item-title">{p.name}</div>
@@ -408,7 +437,41 @@ export function PocketsPage({ state, onUpdate, notify }) {
           </div>
           <div class="field">
             <label>Jenis Kantong</label>
-            <input class="input" value={editType} onInput={(e) => setEditType(e.target.value)} placeholder="Kantong Bayar / Nabung / Terkunci" />
+            <input class="input" value={editType} onInput={(e) => setEditType(e.target.value)} placeholder="Kantong Bayar / Nabung / Penyisihan" />
+          </div>
+          {editModal?.role === 'custom' && (
+            <>
+              <div class="field">
+                <label>Nominal (Rp)</label>
+                <input class="input" type="number" inputMode="numeric" value={editAmt} onInput={(e) => setEditAmt(e.target.value)} required />
+              </div>
+              <div class="field">
+                <label>Berlaku Untuk</label>
+                <select class="select" value={editScope} onChange={(e) => setEditScope(e.target.value)}>
+                  <option value="month_only">Bulan {monthLabel(ym)} saja</option>
+                  <option value="all">Semua bulan</option>
+                </select>
+              </div>
+              <label class="pl-check-row">
+                <input type="checkbox" checked={editDeduct} onChange={(e) => setEditDeduct(e.target.checked)} />
+                Potong otomatis dari jatah Tabungan bulan ini
+              </label>
+            </>
+          )}
+          <div class="field">
+            <label>Warna Kantong</label>
+            <div class="row" style="gap:8px">
+              {POCKET_COLORS.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  aria-label={`Warna ${c}`}
+                  class={`color-swatch ${editColor === c ? 'active' : ''}`}
+                  style={`background:${c}`}
+                  onClick={() => setEditColor(c)}
+                />
+              ))}
+            </div>
           </div>
           <div class="field">
             <label>Catatan</label>
@@ -418,15 +481,41 @@ export function PocketsPage({ state, onUpdate, notify }) {
         </form>
       </Modal>
 
-      <Modal open={addModal} title="Tambah Kantong Khusus" onClose={() => setAddModal(false)}>
+      <Modal open={addModal} title="Tambah Kantong Khusus / Penyisihan" onClose={() => setAddModal(false)}>
         <form onSubmit={addCustomPocket}>
           <div class="field">
             <label>Nama Kantong</label>
-            <input class="input" value={newName} onInput={(e) => setNewName(e.target.value)} placeholder="Contoh: Dana Servis / Hadiah" required />
+            <input class="input" value={newName} onInput={(e) => setNewName(e.target.value)} placeholder="Contoh: Penyisihan Tagihan Maret" required />
           </div>
           <div class="field">
-            <label>Nominal Tetap / Bulan (Rp)</label>
-            <input class="input" type="number" inputMode="numeric" value={newAmt} onInput={(e) => setNewAmt(e.target.value)} placeholder="150000" required />
+            <label>Nominal (Rp)</label>
+            <input class="input" type="number" inputMode="numeric" value={newAmt} onInput={(e) => setNewAmt(e.target.value)} placeholder="600000" required />
+          </div>
+          <div class="field">
+            <label>Berlaku Untuk</label>
+            <select class="select" value={newScope} onChange={(e) => setNewScope(e.target.value)}>
+              <option value="month_only">Bulan {monthLabel(ym)} saja</option>
+              <option value="all">Semua bulan</option>
+            </select>
+          </div>
+          <label class="pl-check-row">
+            <input type="checkbox" checked={newDeduct} onChange={(e) => setNewDeduct(e.target.checked)} />
+            Potong otomatis dari jatah Tabungan bulan ini
+          </label>
+          <div class="field">
+            <label>Warna Kantong</label>
+            <div class="row" style="gap:8px">
+              {POCKET_COLORS.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  aria-label={`Warna ${c}`}
+                  class={`color-swatch ${newColor === c ? 'active' : ''}`}
+                  style={`background:${c}`}
+                  onClick={() => setNewColor(c)}
+                />
+              ))}
+            </div>
           </div>
           <button type="submit" class="btn primary full">Tambah Kantong</button>
         </form>
