@@ -1,5 +1,6 @@
 import { useState } from 'preact/hooks';
 import { computeYearSummary } from '../engine/cashflow.js';
+import { getNetSavingsForMonth } from '../engine/pockets.js';
 import { simulateGoalScenarios, computeTripBudget } from '../engine/invest.js';
 import { formatIDR, formatCompactIDR, formatForeign, formatPercent, monthLabel, parseYm, todayIso } from '../engine/format.js';
 import { Icon } from '../components/Icons.jsx';
@@ -13,7 +14,10 @@ export function TargetPage({ state, onUpdate, notify }) {
   const goal = state.goals[0];
   const { year } = parseYm(state.activeMonth);
   const yearSummary = computeYearSummary(state, goal.targetYear || year);
-  const contribs = yearSummary.months.map((m) => ({ ym: m.ym, amount: m.savingsAllocation }));
+  const contribs = yearSummary.months.map((m) => ({
+    ym: m.ym,
+    amount: getNetSavingsForMonth(state, m.ym, m.savingsAllocation)
+  }));
   const sim = simulateGoalScenarios(goal, contribs);
   const trip = computeTripBudget(state.tripBudget, sim.selected.finalBalance);
 
@@ -197,7 +201,9 @@ export function TargetPage({ state, onUpdate, notify }) {
     );
   };
 
-  const savingsMonths = yearSummary.months.filter((m) => m.savingsAllocation > 0);
+  const savingsMonths = yearSummary.months
+    .map((m) => ({ ...m, netSavings: getNetSavingsForMonth(state, m.ym, m.savingsAllocation) }))
+    .filter((m) => m.netSavings > 0);
   const depositedMonthsCount = savingsMonths.filter((m) => Boolean(state.months?.[m.ym]?.bibitDeposited)).length;
 
   const actualBal = Number(goal.actualBalance) || 0;
@@ -282,15 +288,15 @@ export function TargetPage({ state, onUpdate, notify }) {
               <div class="list" style="margin-top:12px">
                 {savingsMonths.map((m) => {
                   const done = Boolean(state.months?.[m.ym]?.bibitDeposited);
-                  const mmAmt = Math.round(m.savingsAllocation * (goal.mmAllocation ?? 0.7));
-                  const eqAmt = Math.max(0, m.savingsAllocation - mmAmt);
+                  const mmAmt = Math.round(m.netSavings * (goal.mmAllocation ?? 0.7));
+                  const eqAmt = Math.max(0, m.netSavings - mmAmt);
                   const isLastCash = goal.lastMonthCash !== false && m.ym === savingsMonths[savingsMonths.length - 1]?.ym;
                   return (
                     <div key={m.ym} class={`list-item ${done ? 'paid' : ''}`}>
                       <button
                         type="button"
                         class={`check-btn ${done ? 'checked' : ''}`}
-                        onClick={() => toggleBibitMonth(m.ym, m.savingsAllocation)}
+                        onClick={() => toggleBibitMonth(m.ym, m.netSavings)}
                         aria-label={`Setoran Bibit ${monthLabel(m.ym)}`}
                       >
                         {done && <Icon name="check" size={14} />}
@@ -304,7 +310,7 @@ export function TargetPage({ state, onUpdate, notify }) {
                         </div>
                       </div>
                       <div class="item-right">
-                        <div class="item-amt">{formatIDR(m.savingsAllocation, hidden)}</div>
+                        <div class="item-amt">{formatIDR(m.netSavings, hidden)}</div>
                       </div>
                     </div>
                   );

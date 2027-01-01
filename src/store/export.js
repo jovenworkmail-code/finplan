@@ -1,4 +1,5 @@
 import { computeMonthSummary, computeYearSummary } from '../engine/cashflow.js';
+import { getNetSavingsForMonth } from '../engine/pockets.js';
 import { computeDebtDashboard } from '../engine/debt.js';
 import { simulateGoalScenarios } from '../engine/invest.js';
 import { buildGroupedIcs, getReminderGroupsForScope } from '../engine/reminders.js';
@@ -270,7 +271,10 @@ export function buildHtmlReport(state, scope = 'month') {
   const debtDash = computeDebtDashboard(state.debts, ym, state.months);
   const yearSummary = computeYearSummary(state, year);
   const activeGoal = (state.goals && state.goals[0]) || null;
-  const goalContribs = yearSummary.months.map((m) => ({ ym: m.ym, amount: m.savingsAllocation }));
+  const goalContribs = yearSummary.months.map((m) => ({
+    ym: m.ym,
+    amount: getNetSavingsForMonth(state, m.ym, m.savingsAllocation)
+  }));
   const goalSim = activeGoal ? simulateGoalScenarios(activeGoal, goalContribs) : null;
   const title = scope === 'year'
     ? `Laporan Keuangan Tahunan ${year}`

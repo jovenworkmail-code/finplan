@@ -1,6 +1,7 @@
 import { setPayLaterPaid } from '../engine/paylater.js';
 import { useState } from 'preact/hooks';
 import { computeMonthSummary, computeYearSummary } from '../engine/cashflow.js';
+import { getNetSavingsForMonth } from '../engine/pockets.js';
 import { computeDebtDashboard } from '../engine/debt.js';
 import { simulateGoalScenarios } from '../engine/invest.js';
 import { getUpcomingReminders } from '../engine/reminders.js';
@@ -27,7 +28,10 @@ export function HomePage({ state, onUpdate, onNavigate, notify }) {
   const { year } = parseYm(ym);
   const yearSummary = computeYearSummary(state, year);
   const activeGoal = (state.goals && state.goals[0]) || null;
-  const goalContribs = yearSummary.months.map((m) => ({ ym: m.ym, amount: m.savingsAllocation }));
+  const goalContribs = yearSummary.months.map((m) => ({
+    ym: m.ym,
+    amount: getNetSavingsForMonth(state, m.ym, m.savingsAllocation)
+  }));
   const goalSim = activeGoal ? simulateGoalScenarios(activeGoal, goalContribs) : null;
 
   const daysLeft = daysUntilPayday(

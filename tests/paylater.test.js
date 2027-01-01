@@ -4,7 +4,7 @@ import { loadAppState, normalizeState, parseBackup, saveAppState } from '../src/
 import { computeMonthSummary, computeYearSummary, getSalaryForMonth } from '../src/engine/cashflow.js';
 import { buildGroupedIcs, groupDueBillsByDate } from '../src/engine/reminders.js';
 import { computeDebtDashboard } from '../src/engine/debt.js';
-import { computePockets } from '../src/engine/pockets.js';
+import { computePockets, getNetSavingsForMonth } from '../src/engine/pockets.js';
 import { activePlatforms, checkoutBudget, payLaterBudget, projectCash, setPayLaterPaid, sliceCashByMonth, updatePayLaterBill } from '../src/engine/paylater.js';
 
 const feb = '2027-02';
@@ -351,6 +351,8 @@ describe('Proyeksi dan regresi kas', () => {
     const savFeb = pFeb.pockets.find((p) => p.role === 'savings');
     expect(resFeb.amount).toBe(600);
     expect(savFeb.amount).toBe(3400);
+    expect(getNetSavingsForMonth(state, feb, 4000)).toBe(3400);
+    expect(getNetSavingsForMonth(state, mar, 4000)).toBe(4000);
     expect(pFeb.totalAllocated).toBe(5000);
     expect(pMar.pockets.find((p) => p.id === 'pkt-res')).toBeUndefined();
   });

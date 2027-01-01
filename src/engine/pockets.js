@@ -1,5 +1,15 @@
 import { computeMonthSummary } from './cashflow.js';
 
+export function getSavingsReserveForMonth(state, ym) {
+  return (state.pockets || [])
+    .filter((p) => p.role === 'custom' && p.deductFromSavings && (!p.targetMonth || p.targetMonth === ym))
+    .reduce((sum, p) => sum + Math.max(0, Number(p.fixedAmount) || 0), 0);
+}
+
+export function getNetSavingsForMonth(state, ym, savingsAllocation) {
+  return Math.max(0, (Number(savingsAllocation) || 0) - getSavingsReserveForMonth(state, ym));
+}
+
 export function computePockets(state, ym) {
   const summary = computeMonthSummary(state, ym);
   const pocketConfig = state.pockets || [];
